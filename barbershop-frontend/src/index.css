@@ -1,0 +1,208 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --gold: #c9a35a;
+  --gold-bright: #d9bc82;
+  --gold-deep: #8f6d30;
+  --gold-soft: rgba(201,163,90,0.12);
+  --gold-line: rgba(201,163,90,0.22);
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Modo escuro (padrão) */
+  --bg: #0c0b09;
+  --bg2: #161410;
+  --bg3: #1e1b15;
+  --line: rgba(201,163,90,0.18);
+  --text: #faf6ee;
+  --text-muted: #ddd0b0;
+  --text-faint: #b09870;
+}
+
+/* Modo claro */
+html:not(.dark) {
+  --bg: #f5f0e8;
+  --bg2: #ede7d8;
+  --bg3: #e2dace;
+  --line: rgba(139,100,20,0.2);
+  --text: #1a1612;
+  --text-muted: #3d3022;
+  --text-faint: #5c4a2e;
+  --gold-soft: rgba(139,100,20,0.1);
+  --gold-line: rgba(139,100,20,0.25);
+}
+
+/* Hero sobre a foto: texto branco com sombra forte */
+html:not(.dark) .hero-on-photo {
+  color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+}
+html:not(.dark) .hero-on-photo-muted {
+  color: #f0e8d4 !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    background-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: transparent;
+    color: var(--text);
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  h1 { font-size: clamp(1.8rem, 3.5vw, 2.8rem); }
+  h2 { font-size: clamp(1.3rem, 2.5vw, 1.9rem); }
+  h3 { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+
+  #root {
+    min-height: 100vh;
+    position: relative;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--gold-deep); border-radius: 3px; }
+}
+
+.serif { font-family: var(--font-display); }
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ornament .line {
+  flex: 1;
+  height: 1px;
+  background: var(--gold-line);
+}
+
+/* ─── Luxury dark overrides (dark mode sempre ativo) ─────────────────────── */
+/* Remapeia os cinzas Tailwind para o tema luxury */
+
+/* Backgrounds */
+.dark .bg-white,
+.dark .dark\:bg-gray-800 { background-color: var(--bg2) !important; }
+
+.dark .bg-gray-50,
+.dark .bg-gray-100,
+.dark .dark\:bg-gray-700 { background-color: var(--bg3) !important; }
+
+.dark .bg-gray-900,
+.dark .dark\:bg-gray-900 { background-color: var(--bg) !important; }
+
+.dark .bg-gray-800 { background-color: var(--bg2) !important; }
+
+/* Bordas */
+.dark .border-gray-100,
+.dark .border-gray-200,
+.dark .dark\:border-gray-700 { border-color: var(--line) !important; }
+
+.dark .dark\:border-gray-600,
+.dark .border-gray-300,
+.dark .dark\:border-gray-500 { border-color: rgba(201,163,90,0.3) !important; }
+
+/* Textos */
+.dark .text-gray-900,
+.dark .dark\:text-white { color: var(--text) !important; }
+
+.dark .text-gray-700,
+.dark .dark\:text-gray-200 { color: var(--text-muted) !important; }
+
+.dark .text-gray-600,
+.dark .text-gray-500,
+.dark .dark\:text-gray-300,
+.dark .dark\:text-gray-400 { color: var(--text-muted) !important; }
+
+.dark .text-gray-400 { color: var(--text-faint) !important; }
+
+/* Gold / amber */
+.dark .text-amber-600,
+.dark .text-amber-700,
+.dark .dark\:text-amber-400 { color: var(--gold) !important; }
+
+.dark .bg-amber-500,
+.dark .hover\:bg-amber-600:hover { background-color: var(--gold) !important; color: var(--bg) !important; }
+
+.dark .border-amber-500 { border-color: var(--gold) !important; }
+.dark .border-amber-300,
+.dark .dark\:border-amber-700 { border-color: var(--gold-line) !important; }
+
+.dark .bg-amber-50,
+.dark .dark\:bg-amber-900\/20,
+.dark .dark\:bg-amber-900\/30 { background-color: var(--gold-soft) !important; }
+
+/* Inputs */
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: var(--bg3) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder { color: var(--text-faint) !important; }
+.dark input:focus,
+.dark textarea:focus,
+.dark select:focus {
+  outline: none !important;
+  border-color: var(--gold-line) !important;
+  box-shadow: 0 0 0 2px var(--gold-soft) !important;
+}
+
+/* Hover states */
+.dark .hover\:bg-gray-100:hover,
+.dark .dark\:hover\:bg-gray-700:hover,
+.dark .dark\:hover\:bg-gray-800:hover { background-color: var(--bg3) !important; }
+
+/* ─── Light mode overrides ───────────────────────────────────────────────── */
+html:not(.dark) .bg-white,
+html:not(.dark) .bg-gray-50,
+html:not(.dark) .bg-gray-100 { background-color: var(--bg2) !important; }
+
+html:not(.dark) .bg-gray-800,
+html:not(.dark) .bg-gray-900 { background-color: var(--bg3) !important; }
+
+html:not(.dark) .text-gray-900,
+html:not(.dark) .text-white { color: var(--text) !important; }
+
+html:not(.dark) .text-gray-700,
+html:not(.dark) .text-gray-600,
+html:not(.dark) .text-gray-500 { color: var(--text-muted) !important; }
+
+html:not(.dark) .text-gray-400 { color: var(--text-faint) !important; }
+
+html:not(.dark) .border-gray-100,
+html:not(.dark) .border-gray-200,
+html:not(.dark) .border-gray-300 { border-color: var(--line) !important; }
+
+html:not(.dark) input,
+html:not(.dark) textarea,
+html:not(.dark) select {
+  background-color: var(--bg3) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+
+html:not(.dark) .text-amber-600,
+html:not(.dark) .text-amber-500 { color: var(--gold-deep) !important; }

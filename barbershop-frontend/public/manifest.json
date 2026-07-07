@@ -1,0 +1,30 @@
+{
+  "name": "BarberShop",
+  "short_name": "BarberShop",
+  "description": "Sistema de Agendamento para Barbearias",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f59e0b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buscar Barbeiros",
+      "url": "/",
+      "description": "Encontre barbeiros próximos"
+    },
+    {
+      "name": "Meus Agendamentos",
+      "url": "/appointments",
+      "description": "Ver seus agendamentos"
+    }
+  ]
+}

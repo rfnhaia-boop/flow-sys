@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="BarberShop.API/BarberShop.API.csproj" />
+  <Project Path="BarberShop.Application/BarberShop.Application.csproj" />
+  <Project Path="BarberShop.Domain/BarberShop.Domain.csproj" />
+  <Project Path="BarberShop.Infrastructure/BarberShop.Infrastructure.csproj" />
+</Solution>

@@ -1,0 +1,31 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.db
+*.db-shm
+*.db-wal
+
+# Publish
+publish/
+out/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+.env.local
+.env.*.local
+
+# Uploads gerados em runtime
+wwwroot/uploads/
+
+# Segredos — NUNCA commitar
+appsettings.Production.json
+.env
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,96 @@
+using BarberShop.Domain.Common;
+
+namespace BarberShop.Domain.Entities;
+
+public class BarberProfile : BaseEntity
+{
+    public Guid UserId { get; private set; }
+    public string ShopName { get; private set; } = string.Empty;
+    public string BarberName { get; private set; } = string.Empty;
+    public string WhatsApp { get; private set; } = string.Empty;
+    public string? Description { get; private set; }
+    public string? Specialties { get; private set; }
+    public string? Address { get; private set; }
+    public string? City { get; private set; }
+    public string? Neighborhood { get; private set; }
+    public string? State { get; private set; }
+    public double? Latitude { get; private set; }
+    public double? Longitude { get; private set; }
+    public string? BannerUrl { get; private set; }
+    public bool AcceptsPix { get; private set; } = true;
+    public bool AcceptsCard { get; private set; } = true;
+    public bool AcceptsCash { get; private set; } = true;
+    public string? PixKey { get; private set; }
+    public decimal AverageRating { get; private set; }
+    public int TotalReviews { get; private set; }
+    public bool IsVerified { get; private set; }
+    public decimal CommissionPercent { get; private set; } = 10m;
+    public bool StoreEnabled { get; private set; } = false;
+
+    public User User { get; private set; } = null!;
+    public ICollection<Service> Services { get; private set; } = [];
+    public ICollection<Appointment> Appointments { get; private set; } = [];
+    public ICollection<Post> Posts { get; private set; } = [];
+    public ICollection<Review> Reviews { get; private set; } = [];
+    public ICollection<Availability> Availabilities { get; private set; } = [];
+    public ICollection<BarberPhoto> Photos { get; private set; } = [];
+    public ICollection<Favorite> Favorites { get; private set; } = [];
+    public BarberSubscription? Subscription { get; private set; }
+    public ICollection<BarberCommission> Commissions { get; private set; } = [];
+
+    protected BarberProfile() { }
+
+    public static BarberProfile Create(Guid userId, string shopName, string barberName, string whatsApp)
+    {
+        return new BarberProfile
+        {
+            UserId = userId,
+            ShopName = shopName,
+            BarberName = barberName,
+            WhatsApp = whatsApp
+        };
+    }
+
+    public void UpdateProfile(string shopName, string barberName, string whatsApp,
+        string? description, string? specialties, string? address, string? city,
+        string? neighborhood, string? state, string? bannerUrl,
+        bool acceptsPix = true, bool acceptsCard = true, bool acceptsCash = true, string? pixKey = null)
+    {
+        ShopName = shopName;
+        BarberName = barberName;
+        WhatsApp = whatsApp;
+        Description = description;
+        Specialties = specialties;
+        Address = address;
+        City = city;
+        Neighborhood = neighborhood;
+        State = state;
+        if (bannerUrl != null) BannerUrl = bannerUrl;
+        AcceptsPix = acceptsPix;
+        AcceptsCard = acceptsCard;
+        AcceptsCash = acceptsCash;
+        PixKey = pixKey;
+        SetUpdated();
+    }
+
+    public void UpdateStore(bool storeEnabled, decimal commissionPercent)
+    {
+        StoreEnabled = storeEnabled;
+        CommissionPercent = Math.Clamp(commissionPercent, 0, 50);
+        SetUpdated();
+    }
+
+    public void SetLocation(double latitude, double longitude)
+    {
+        Latitude = latitude;
+        Longitude = longitude;
+        SetUpdated();
+    }
+
+    public void UpdateRating(decimal averageRating, int totalReviews)
+    {
+        AverageRating = averageRating;
+        TotalReviews = totalReviews;
+        SetUpdated();
+    }
+}
