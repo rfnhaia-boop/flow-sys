@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, CheckCircle, Clock, Calendar as CalendarIcon, User, Loader2, AlertCircle, Scissors, Star, ImageIcon, MapPin, Ticket } from 'lucide-react';
 import { GlassButton } from './ui/glass-button';
@@ -9,11 +10,12 @@ import { barbersApi, appointmentsApi, postsApi, upsellsApi, professionalsApi, co
 import type { UpsellItem, ProfessionalItem, UserCouponItem } from '../api/services';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
-import type { BarberProfile, Post } from '../types';
+import type { BarberPhoto, BarberProfile, Post, Service, TimeSlot } from '../types';
 import { useNavigate } from 'react-router-dom';
 import { AuthPopup } from './auth/AuthPopup';
 
 type Step = 'service' | 'barber' | 'datetime' | 'confirm' | 'success';
+type DisplayTimeSlot = TimeSlot & { time: string };
 
 const BOOKING_STEPS: Step[] = ['service', 'barber', 'datetime', 'confirm'];
 
@@ -37,6 +39,10 @@ function StepDots({ step, themeAccent }: { step: Step; themeAccent: string }) {
       })}
     </div>
   );
+}
+
+function isErrorPayload(value: unknown): value is { message?: unknown; title?: unknown } {
+  return typeof value === 'object' && value !== null;
 }
 
 // Estado de erro genérico pras consultas essenciais do fluxo — nunca deixa "erro de rede"
@@ -93,7 +99,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-  const { data: services, isLoading: loadingServices, isError: servicesError, refetch: refetchServices } = useQuery({
+  const { data: services, isLoading: loadingServices, isError: servicesError, refetch: refetchServices } = useQuery<Service[]>({
     queryKey: ['barber-services', barberInfo?.id],
     queryFn: () => barbersApi.getServices(barberInfo.id),
     enabled: !!barberInfo?.id,
@@ -150,33 +156,35 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
       qc.invalidateQueries({ queryKey: ['my-appointments'] });
       setStep('success');
     },
-    onError: (err: any) => {
-      const raw = err?.response?.data;
+    onError: (err: unknown) => {
       let msg = 'Erro ao criar agendamento.';
-      if (typeof raw === 'string') msg = raw;
-      else if (raw?.message) msg = raw.message;
-      else if (raw?.title) msg = raw.title;
-      else if (err?.response?.status === 403) msg = 'Sem permissão. Faça login como cliente.';
-      else if (err?.response?.status === 401) msg = 'Sessão expirada. Faça login novamente.';
+      if (axios.isAxiosError<unknown>(err)) {
+        const raw = err.response?.data;
+        if (typeof raw === 'string') msg = raw;
+        else if (isErrorPayload(raw) && typeof raw.message === 'string') msg = raw.message;
+        else if (isErrorPayload(raw) && typeof raw.title === 'string') msg = raw.title;
+        else if (err.response?.status === 403) msg = 'Sem permissão. Faça login como cliente.';
+        else if (err.response?.status === 401) msg = 'Sessão expirada. Faça login novamente.';
+      }
       toast.error(msg);
     },
   });
 
   if (!isOpen || !barberInfo) return null;
 
-  const selectedService = services?.find((s: any) => s.id === selectedServiceId);
+  const selectedService = services?.find((service) => service.id === selectedServiceId);
   const portfolioPhotos = [
-    ...(barberInfo.photos || []).map((p: any) => ({ url: p.url, caption: p.description })),
+    ...(barberInfo.photos || []).map((photo: BarberPhoto) => ({ url: photo.url, caption: photo.description })),
     ...(barberPosts || []).flatMap((p: Post) => (p.photoUrls || []).map(url => ({ url, caption: p.caption }))),
   ];
 
-  const availableSlots = (slots || []).filter((s: any) => s.isAvailable).map((s: any) => ({
-    ...s,
-    time: s.time || s.dateTime,
+  const availableSlots: DisplayTimeSlot[] = (slots || []).filter((slot) => slot.isAvailable).map((slot) => ({
+    ...slot,
+    time: slot.dateTime,
   }));
-  const morningSlots = availableSlots.filter((s: any) => new Date(s.time).getHours() < 12);
-  const afternoonSlots = availableSlots.filter((s: any) => { const h = new Date(s.time).getHours(); return h >= 12 && h < 18; });
-  const eveningSlots = availableSlots.filter((s: any) => new Date(s.time).getHours() >= 18);
+  const morningSlots = availableSlots.filter((slot) => new Date(slot.time).getHours() < 12);
+  const afternoonSlots = availableSlots.filter((slot) => { const hour = new Date(slot.time).getHours(); return hour >= 12 && hour < 18; });
+  const eveningSlots = availableSlots.filter((slot) => new Date(slot.time).getHours() >= 18);
 
   const formatSlotTime = (time: string) => format(new Date(time), 'HH:mm');
 
@@ -235,7 +243,8 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const toggleUpsell = (id: string) => {
     setSelectedUpsells(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -300,7 +309,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
           <div className="text-center py-20 text-zinc-600 text-sm">Nenhum serviço cadastrado.</div>
         ) : (
           <div className="space-y-2.5">
-            {services.map((s: any) => {
+            {services.map((s) => {
               const active = selectedServiceId === s.id;
               return (
                 <motion.div
@@ -586,7 +595,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   };
 
   // ─── STEP 3: DATE/TIME ───
-  const renderSlotGrid = (label: string, emoji: string, slotList: any[]) => {
+  const renderSlotGrid = (label: string, emoji: string, slotList: DisplayTimeSlot[]) => {
     if (!slotList.length) return null;
     return (
       <div>
@@ -595,7 +604,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
           <span className="text-[9px] font-black text-zinc-600 bg-white/[0.03] px-2 py-0.5 rounded-full border border-white/[0.05]">{slotList.length}</span>
         </div>
         <div className="grid grid-cols-4 gap-2">
-          {slotList.map((s: any) => {
+          {slotList.map((s) => {
             const active = selectedTime === s.time;
             return (
               <motion.button
@@ -981,7 +990,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
             }
           }}
           className="btn-magnetic w-full"
-          style={{ background: grad, color: '#000', border: 'none' } as any}
+          style={{ background: grad, color: '#000', border: 'none' } as React.CSSProperties}
           contentClassName="font-black uppercase tracking-widest text-[11px] py-3.5 flex items-center justify-center gap-1.5 w-full"
         >
           <CalendarIcon size={13} /> Ver Meus Agendamentos
