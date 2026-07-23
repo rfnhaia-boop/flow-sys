@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -248,6 +248,7 @@ export function AtendimentoPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [particles, setParticles] = useState<{ id: number; x: number; y: number; text: string }[]>([]);
+  const particleId = useRef(0);
   const [currentBg, setCurrentBg] = useState(backgroundOptions[0]);
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
@@ -348,7 +349,7 @@ export function AtendimentoPage() {
   const handleAddWithEffect = (e: React.MouseEvent<HTMLButtonElement>, product: StoreProduct) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const newParticle = {
-      id: Date.now() + Math.random(),
+      id: ++particleId.current,
       x: rect.left + rect.width / 2 - 20,
       y: rect.top - 10,
       text: `+R$${product.price.toFixed(0)}`,

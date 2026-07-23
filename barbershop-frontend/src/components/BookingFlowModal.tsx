@@ -15,6 +15,30 @@ import { AuthPopup } from './auth/AuthPopup';
 
 type Step = 'service' | 'barber' | 'datetime' | 'confirm' | 'success';
 
+const BOOKING_STEPS: Step[] = ['service', 'barber', 'datetime', 'confirm'];
+
+function StepDots({ step, themeAccent }: { step: Step; themeAccent: string }) {
+  const current = BOOKING_STEPS.indexOf(step);
+
+  return (
+    <div className="flex items-center justify-center gap-2 pt-2 pb-4">
+      {BOOKING_STEPS.map((bookingStep, index) => {
+        const done = index < current;
+        const active = index === current;
+        return (
+          <div key={bookingStep} className="flex items-center gap-2">
+            <motion.div
+              animate={{ width: active ? 28 : 8, opacity: done || active ? 1 : 0.2 }}
+              className="h-1.5 rounded-full"
+              style={{ background: done || active ? themeAccent : 'rgba(255,255,255,0.3)' }}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // Estado de erro genérico pras consultas essenciais do fluxo — nunca deixa "erro de rede"
 // parecer "lista vazia". `onRetry` reusa o refetch da própria query (React Query), sem lógica nova.
 function ErrorState({ message, onRetry, compact = false }: { message: string; onRetry?: () => void; compact?: boolean }) {
@@ -264,10 +288,9 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
     border: 'none',
   } as React.CSSProperties);
 
-  const steps: Step[] = ['service', 'barber', 'datetime', 'confirm'];
   const handleBack = () => {
-    const idx = steps.indexOf(step);
-    if (idx > 0) setStep(steps[idx - 1]);
+    const idx = BOOKING_STEPS.indexOf(step);
+    if (idx > 0) setStep(BOOKING_STEPS[idx - 1]);
   };
 
   const stepLabels: Record<Step, string> = {
@@ -279,26 +302,6 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
   };
 
   const cssVars = { '--accent-rgb': themeAccentRgb } as React.CSSProperties;
-
-  // ─── STEP DOTS ───
-  const StepDots = () => (
-    <div className="flex items-center justify-center gap-2 pt-2 pb-4">
-      {steps.map((s, i) => {
-        const current = steps.indexOf(step);
-        const done = i < current;
-        const active = i === current;
-        return (
-          <div key={s} className="flex items-center gap-2">
-            <motion.div
-              animate={{ width: active ? 28 : 8, opacity: done || active ? 1 : 0.2 }}
-              className="h-1.5 rounded-full"
-              style={{ background: done || active ? themeAccent : 'rgba(255,255,255,0.3)' }}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
 
   // ─── STEP 1: SERVICES ───
   const renderService = () => (
@@ -1055,7 +1058,7 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
               </motion.button>
             </div>
 
-            {step !== 'success' && <StepDots />}
+            {step !== 'success' && <StepDots step={step} themeAccent={themeAccent} />}
 
             <div className="flex-1 overflow-hidden relative">
               <AnimatePresence mode="wait">
