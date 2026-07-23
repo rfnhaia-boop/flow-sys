@@ -5,13 +5,15 @@ using BarberShop.Domain.Interfaces;
 using BarberShop.Infrastructure.Data;
 using BarberShop.Infrastructure.Repositories;
 using BarberShop.Infrastructure.Services;
-using BarberShop.Application.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -108,15 +110,34 @@ builder.Services.AddScoped<IRepository<Service>, BaseRepository<Service>>();
 builder.Services.AddScoped<IRepository<Review>, BaseRepository<Review>>();
 builder.Services.AddScoped<IRepository<Notification>, BaseRepository<Notification>>();
 builder.Services.AddScoped<IRepository<Availability>, BaseRepository<Availability>>();
+builder.Services.AddScoped<IRepository<AvailabilityPeriod>, BaseRepository<AvailabilityPeriod>>();
+builder.Services.AddScoped<IRepository<DayOff>, BaseRepository<DayOff>>();
+builder.Services.AddScoped<IRepository<ScheduleBlock>, BaseRepository<ScheduleBlock>>();
 builder.Services.AddScoped<IRepository<ClientProfile>, BaseRepository<ClientProfile>>();
+builder.Services.AddScoped<IRepository<Coupon>, BaseRepository<Coupon>>();
+builder.Services.AddScoped<IRepository<UserCoupon>, BaseRepository<UserCoupon>>();
+builder.Services.AddScoped<IRepository<BookingUpsell>, BaseRepository<BookingUpsell>>();
+builder.Services.AddScoped<IRepository<Product>, BaseRepository<Product>>();
+builder.Services.AddScoped<IRepository<AppointmentUpsellItem>, BaseRepository<AppointmentUpsellItem>>();
+builder.Services.AddScoped<IRepository<Professional>, BaseRepository<Professional>>();
+builder.Services.AddScoped<IRepository<ProfessionalServiceCommission>, BaseRepository<ProfessionalServiceCommission>>();
+builder.Services.AddScoped<IRepository<BarberStaffMembership>, BaseRepository<BarberStaffMembership>>();
+builder.Services.AddScoped<IRepository<AppointmentEvent>, BaseRepository<AppointmentEvent>>();
 
 // Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+builder.Services.AddScoped<IAvailabilityService, AvailabilityService>();
+builder.Services.AddScoped<IDayOffService, DayOffService>();
+builder.Services.AddScoped<IScheduleBlockService, ScheduleBlockService>();
+builder.Services.AddScoped<ICouponService, CouponService>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>();
+builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddHostedService<BarberShop.API.Services.ReminderHostedService>();
+builder.Services.AddHostedService<BarberShop.API.Services.OrderExpiryHostedService>();
 
 var app = builder.Build();
 
@@ -125,8 +146,29 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DATABASE_URL")))
         db.Database.EnsureCreated(); // PostgreSQL: cria schema direto pelo modelo
-    else if (db.Database.GetPendingMigrations().Any())
-        db.Database.Migrate(); // SQLite: aplica migrations normalmente
+    else
+    {
+        // A versão distribuída em julho começou pelo baseline 20260709224948.
+        // A versão atual restaura o histórico original 202606*. Quando encontrar
+        // um banco daquele baseline, registra os dois IDs antigos como já aplicados
+        // para que o EF não tente recriar as tabelas existentes.
+        var appliedMigrations = db.Database.GetAppliedMigrations().ToHashSet();
+        if (appliedMigrations.Contains("20260709224948_InitialCreate"))
+        {
+            db.Database.ExecuteSqlRaw("""
+                INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                SELECT '20260602001531_InitialCreate', '8.0.0'
+                WHERE NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260602001531_InitialCreate');
+
+                INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                SELECT '20260603000000_AddPaymentMethods', '8.0.0'
+                WHERE NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603000000_AddPaymentMethods');
+                """);
+        }
+
+        if (db.Database.GetPendingMigrations().Any())
+            db.Database.Migrate(); // SQLite: aplica migrations normalmente
+    }
 
     // Seed: cria o primeiro admin se ainda não existir nenhum
     if (!db.Users.Any(u => u.UserType == BarberShop.Domain.Enums.UserType.Admin))
@@ -139,22 +181,64 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
         Console.WriteLine(">>> Admin seed criado: admin@barbershop.com / Admin@123456");
     }
+
+    // Seed: cria os produtos iniciais se não houver nenhum na loja
+    if (!db.Products.Any())
+    {
+        var pomada = BarberShop.Domain.Entities.Product.Create(
+            "Pomada Efeito Matte 80g",
+            "Pomada modeladora de alta fixação com efeito matte natural e fragrância premium. Perfeita para penteados estruturados e duradouros.",
+            45.00m,
+            BarberShop.Domain.Enums.ProductCategory.Cuidados,
+            "/product_pomada.png",
+            15
+        );
+        pomada.Update(pomada.Name, pomada.Description, pomada.Price, pomada.Category, pomada.ImageUrl, pomada.Stock, true);
+
+        var shampoo = BarberShop.Domain.Entities.Product.Create(
+            "Shampoo Mentol Anti-Caspa 250ml",
+            "Shampoo masculino com mentol ativo e carvão ativado. Combate a caspa, refresca intensamente e limpa profundamente o couro cabeludo.",
+            35.00m,
+            BarberShop.Domain.Enums.ProductCategory.Cuidados,
+            "/product_shampoo.png",
+            22
+        );
+        shampoo.Update(shampoo.Name, shampoo.Description, shampoo.Price, shampoo.Category, shampoo.ImageUrl, shampoo.Stock, true);
+
+        var oleo = BarberShop.Domain.Entities.Product.Create(
+            "Óleo Hidratante de Barba 30ml",
+            "Fórmula ultraleve com óleos de argan, jojoba e semente de uva. Hidrata profundamente a pele sob a barba e deixa os fios extremamente macios.",
+            50.00m,
+            BarberShop.Domain.Enums.ProductCategory.Cuidados,
+            "/product_oleo_barba.png",
+            8
+        );
+        oleo.Update(oleo.Name, oleo.Description, oleo.Price, oleo.Category, oleo.ImageUrl, oleo.Stock, true);
+
+        db.Products.AddRange(pomada, shampoo, oleo);
+        db.SaveChanges();
+        Console.WriteLine(">>> Produtos seed criados na loja!");
+    }
 }
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BarberShop API v1"));
-}
+app.UseSwagger();
+app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BarberShop API v1"));
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 
+app.UseMiddleware<BarberShop.API.Middleware.ExceptionHandlingMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseStaticFiles();
+app.UseStaticFiles(new Microsoft.AspNetCore.Builder.StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+        Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads")),
+    RequestPath = "/uploads"
+});
 app.MapControllers();
 
 app.Run();
