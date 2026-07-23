@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { X, Eye, EyeOff } from 'lucide-react';
-import { useGoogleLogin } from '@react-oauth/google';
+import { useGoogleIdTokenLogin } from '../../hooks/useGoogleIdTokenLogin';
 import { useAuth } from '../../contexts/AuthContext';
 import { authApi } from '../../api/services';
 import { GlassButton } from '../ui/glass-button';
@@ -64,12 +64,11 @@ export function AuthPopup({ isOpen, onClose, onSuccess }: AuthPopupProps) {
     }
   };
 
-  const handleGoogle = useGoogleLogin({
-    flow: 'implicit',
-    onSuccess: async (tokenResponse) => {
+  const handleGoogle = useGoogleIdTokenLogin({
+    onCredential: async (idToken) => {
       setGoogleLoading(true);
       try {
-        const user = await googleLogin(tokenResponse.access_token);
+        const user = await googleLogin(idToken);
         onSuccess(user);
       } catch (err: any) {
         toast.error(err.response?.data?.message || 'Erro ao entrar com Google.');
@@ -77,7 +76,10 @@ export function AuthPopup({ isOpen, onClose, onSuccess }: AuthPopupProps) {
         setGoogleLoading(false);
       }
     },
-    onError: () => toast.error('Erro ao conectar com Google.'),
+    onError: (message) => {
+      setGoogleLoading(false);
+      toast.error(message);
+    },
   });
 
   return (

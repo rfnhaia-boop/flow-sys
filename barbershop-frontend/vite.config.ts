@@ -5,9 +5,10 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiUrl = process.env.VITE_API_URL || env.VITE_API_URL
+  const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID
 
-  if (mode === 'production' && !apiUrl?.trim()) {
-    throw new Error('VITE_API_URL é obrigatória para o build de produção.')
+  if (mode === 'production' && (!apiUrl?.trim() || !googleClientId?.trim())) {
+    throw new Error('VITE_API_URL e VITE_GOOGLE_CLIENT_ID são obrigatórias para o build de produção.')
   }
 
   return {

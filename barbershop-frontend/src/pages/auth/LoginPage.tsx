@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Eye, EyeOff } from 'lucide-react';
-import { useGoogleLogin } from '@react-oauth/google';
+import { useGoogleIdTokenLogin } from '../../hooks/useGoogleIdTokenLogin';
 import { useAuth } from '../../contexts/AuthContext';
 import { homeForRole } from '../../utils/authNavigation';
 import { Button } from '../../components/ui/Button';
@@ -92,12 +92,11 @@ export function LoginPage() {
     }
   };
 
-  const handleGoogle = useGoogleLogin({
-    flow: 'implicit',
-    onSuccess: async (tokenResponse) => {
+  const handleGoogle = useGoogleIdTokenLogin({
+    onCredential: async (idToken) => {
       setGoogleLoading(true);
       try {
-        const loggedUser = await googleLogin(tokenResponse.access_token);
+        const loggedUser = await googleLogin(idToken);
         const dest = destinationFor(loggedUser.userType);
         gsap.to('.login-card', {
           y: -30, opacity: 0, duration: 0.4, ease: 'power3.in',
@@ -112,7 +111,10 @@ export function LoginPage() {
         setGoogleLoading(false);
       }
     },
-    onError: () => toast.error('Erro ao conectar com Google.'),
+    onError: (message) => {
+      setGoogleLoading(false);
+      toast.error(message);
+    },
   });
 
   return (

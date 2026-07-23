@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { authApi } from '../../api/services';
 import { Button } from '../../components/ui/Button';
-import { useGoogleLogin } from '@react-oauth/google';
+import { useGoogleIdTokenLogin } from '../../hooks/useGoogleIdTokenLogin';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -48,12 +48,11 @@ export function RegisterPage() {
     }
   };
 
-  const handleGoogle = useGoogleLogin({
-    flow: 'implicit',
-    onSuccess: async (tokenResponse) => {
+  const handleGoogle = useGoogleIdTokenLogin({
+    onCredential: async (idToken) => {
       setGoogleLoading(true);
       try {
-        const loggedUser = await googleLogin(tokenResponse.access_token);
+        const loggedUser = await googleLogin(idToken);
         toast.success('Bem-vindo!');
         navigate(loggedUser.userType === 'Barber' ? '/dashboard' : '/busca');
       } catch (err: any) {
@@ -62,7 +61,10 @@ export function RegisterPage() {
         setGoogleLoading(false);
       }
     },
-    onError: () => toast.error('Erro ao conectar com Google.'),
+    onError: (message) => {
+      setGoogleLoading(false);
+      toast.error(message);
+    },
   });
 
   const inputStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'var(--text)', backdropFilter: 'blur(8px)' } as React.CSSProperties;
