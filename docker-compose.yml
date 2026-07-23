@@ -48,7 +48,7 @@ services:
       context: ./barbershop-frontend
       dockerfile: Dockerfile
       args:
-        - VITE_API_URL=http://localhost:7000/api
+        - VITE_API_URL=${VITE_API_URL:?VITE_API_URL is required}
     ports:
       - "3000:80"
     depends_on:

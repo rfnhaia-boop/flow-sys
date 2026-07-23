@@ -17,7 +17,12 @@ export function getErrorMessage(err: any, fallback: string): string {
   return fallback;
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:7000/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+if (!configuredApiUrl && !import.meta.env.DEV) {
+  throw new Error('VITE_API_URL é obrigatória no build de produção.');
+}
+
+const BASE_URL = configuredApiUrl || 'http://localhost:7000/api';
 
 export const api = axios.create({
   baseURL: BASE_URL,
