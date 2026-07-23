@@ -170,16 +170,40 @@ using (var scope = app.Services.CreateScope())
             db.Database.Migrate(); // SQLite: aplica migrations normalmente
     }
 
-    // Seed: cria o primeiro admin se ainda não existir nenhum
+    // Bootstrap de administrador é opt-in e só funciona enquanto não existir nenhum admin.
+    // As credenciais vêm exclusivamente de variáveis externas e nunca são registradas em logs.
     if (!db.Users.Any(u => u.UserType == BarberShop.Domain.Enums.UserType.Admin))
     {
-        var authSvc = scope.ServiceProvider.GetRequiredService<BarberShop.Application.Interfaces.IAuthService>();
-        var adminHash = authSvc.HashPassword("Admin@123456");
-        var adminUser = BarberShop.Domain.Entities.User.CreateAdmin(
-            "Administrador", "admin@barbershop.com", adminHash, "00000000000");
-        db.Users.Add(adminUser);
-        db.SaveChanges();
-        Console.WriteLine(">>> Admin seed criado: admin@barbershop.com / Admin@123456");
+        var bootstrapEnabled = bool.TryParse(builder.Configuration["BootstrapAdmin:Enabled"], out var enabled) && enabled;
+        var bootstrapName = builder.Configuration["BootstrapAdmin:Name"]?.Trim();
+        var bootstrapEmail = builder.Configuration["BootstrapAdmin:Email"]?.Trim();
+        var bootstrapPassword = builder.Configuration["BootstrapAdmin:Password"];
+
+        if (!bootstrapEnabled)
+        {
+            app.Logger.LogWarning("Nenhum administrador existe. Defina BootstrapAdmin__Enabled=true e as credenciais externas para criar apenas o primeiro administrador.");
+        }
+        else if (string.IsNullOrWhiteSpace(bootstrapName) || string.IsNullOrWhiteSpace(bootstrapEmail) || string.IsNullOrWhiteSpace(bootstrapPassword))
+        {
+            app.Logger.LogError("BootstrapAdmin está habilitado, mas faltam dados obrigatórios. Nenhum administrador foi criado.");
+        }
+        else if (bootstrapPassword.Length < 12)
+        {
+            app.Logger.LogError("BootstrapAdmin está habilitado, mas a senha não atende ao comprimento mínimo. Nenhum administrador foi criado.");
+        }
+        else if (db.Users.Any(u => u.Email == bootstrapEmail.ToLowerInvariant()))
+        {
+            app.Logger.LogError("BootstrapAdmin não criou administrador porque o e-mail configurado já está em uso.");
+        }
+        else
+        {
+            var authSvc = scope.ServiceProvider.GetRequiredService<BarberShop.Application.Interfaces.IAuthService>();
+            var adminUser = BarberShop.Domain.Entities.User.CreateAdmin(
+                bootstrapName, bootstrapEmail, authSvc.HashPassword(bootstrapPassword), "");
+            db.Users.Add(adminUser);
+            db.SaveChanges();
+            app.Logger.LogInformation("Primeiro administrador criado por bootstrap. Remova BootstrapAdmin__Enabled e BootstrapAdmin__Password do ambiente.");
+        }
     }
 
     // Seed: cria os produtos iniciais se não houver nenhum na loja
