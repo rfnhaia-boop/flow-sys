@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -29,7 +29,6 @@ export function GanhosPage() {
   const [view, setView] = useState<ViewKey>('analytics');
   const [customFrom, setCustomFrom] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [customTo, setCustomTo] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [monthlyGoal, setMonthlyGoal] = useState(MONTHLY_GOAL_DEFAULT);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(MONTHLY_GOAL_DEFAULT));
 
@@ -38,13 +37,7 @@ export function GanhosPage() {
     queryFn: () => professionalsApi.getMe(),
   });
 
-  useEffect(() => {
-    if (me) {
-      const goal = me.monthlyGoal > 0 ? me.monthlyGoal : MONTHLY_GOAL_DEFAULT;
-      setMonthlyGoal(goal);
-      setGoalInput(String(goal));
-    }
-  }, [me]);
+  const monthlyGoal = me?.monthlyGoal && me.monthlyGoal > 0 ? me.monthlyGoal : MONTHLY_GOAL_DEFAULT;
 
   const saveGoalMutation = useMutation({
     mutationFn: (amount: number) => professionalsApi.setMyGoal(amount),
@@ -355,10 +348,10 @@ export function GanhosPage() {
                         onClick={() => {
                           if (editingGoal) {
                             const val = Number(goalInput) || MONTHLY_GOAL_DEFAULT;
-                            setMonthlyGoal(val);
                             setEditingGoal(false);
                             saveGoalMutation.mutate(val);
                           } else {
+                            setGoalInput(String(monthlyGoal));
                             setEditingGoal(true);
                           }
                         }}

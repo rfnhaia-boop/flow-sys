@@ -80,8 +80,8 @@ const useIdleSequence = (isIdle: boolean) => {
 
   useEffect(() => {
     if (!isIdle) {
-      setPhase('timer');
-      return;
+      const resetTimeout = setTimeout(() => setPhase('timer'), 0);
+      return () => clearTimeout(resetTimeout);
     }
 
     let timeout: ReturnType<typeof setTimeout>;
@@ -98,7 +98,7 @@ const useIdleSequence = (isIdle: boolean) => {
       }
     };
 
-    runSequence('timer');
+    timeout = setTimeout(() => runSequence('timer'), 0);
 
     return () => clearTimeout(timeout);
   }, [isIdle]);
