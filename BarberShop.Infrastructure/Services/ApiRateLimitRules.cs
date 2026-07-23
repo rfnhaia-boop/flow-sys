@@ -11,7 +11,8 @@ public static class ApiRateLimitRules
     {
         if (method.Equals("POST", StringComparison.OrdinalIgnoreCase))
         {
-            if (path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase))
+            if (path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
+                path.Equals("/api/auth/google", StringComparison.OrdinalIgnoreCase))
                 return new RateLimitRule("login", 10);
 
             if (path.Equals("/api/auth/refresh", StringComparison.OrdinalIgnoreCase))

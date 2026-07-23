@@ -1,4 +1,3 @@
-using BarberShop.Domain.Interfaces;
 using BarberShop.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +6,7 @@ namespace BarberShop.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class RankingController(AppDbContext db, IBarberRepository barberRepo) : ControllerBase
+public class RankingController(AppDbContext db) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetRanking(

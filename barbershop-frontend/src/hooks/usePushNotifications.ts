@@ -31,7 +31,7 @@ export function usePushNotifications() {
       if (result === 'granted') {
         toast.success('Notificações push ativadas! 🔔');
         // Envia uma notificação de teste
-        new Notification('BarberShop ✂️', {
+        new Notification('Flow', {
           body: 'Notificações ativadas com sucesso! Você será avisado sobre seus agendamentos.',
           icon: '/favicon.ico',
         });

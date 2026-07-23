@@ -12,18 +12,34 @@ namespace BarberShop.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class BarbersController(IBarberRepository barberRepo, IFileStorageService fileStorage) : ControllerBase
+public class BarbersController(IBarberRepository barberRepo, IFileStorageService fileStorage, IGeocodingService geocodingService) : ControllerBase
 {
+    private static string BuildGeocodeAddress(BarberProfile b) =>
+        string.Join(", ", new[] { b.Address, b.Neighborhood, b.City, b.State, "Brasil" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    private async Task<(double Latitude, double Longitude)?> TryGeocodeAsync(BarberProfile b, CancellationToken ct)
+    {
+        var full = BuildGeocodeAddress(b);
+        var geo = await geocodingService.GeocodeAsync(full, ct);
+        if (geo.HasValue) return geo;
+
+        var fallback = string.Join(", ", new[] { b.Neighborhood, b.City, b.State, "Brasil" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (string.IsNullOrWhiteSpace(fallback) || fallback == full) return null;
+        return await geocodingService.GeocodeAsync(fallback, ct);
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<BarberSummaryDto>>> Search(
         [FromQuery] string? q,
         [FromQuery] decimal? minRating,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] double? lat = null,
+        [FromQuery] double? lng = null,
         CancellationToken ct = default)
     {
-        var barbers = await barberRepo.SearchAsync(q, minRating, page, pageSize, ct);
-        var result = barbers.Select(MapToSummary);
+        var barbers = await barberRepo.SearchAsync(q, minRating, page, pageSize, lat, lng, ct);
+        var result = barbers.Select(b => MapToSummary(b, lat, lng));
         return Ok(result);
     }
 
@@ -32,13 +48,47 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
     {
         var barber = await barberRepo.GetWithDetailsAsync(id, ct);
         if (barber == null) return NotFound();
+
+        if (barber.Latitude == null && barber.Longitude == null && !string.IsNullOrWhiteSpace(barber.Address))
+        {
+            var geo = await TryGeocodeAsync(barber, ct);
+            if (geo.HasValue)
+            {
+                barber.SetLocation(geo.Value.Latitude, geo.Value.Longitude);
+                barberRepo.Update(barber);
+                await barberRepo.SaveChangesAsync(ct);
+            }
+        }
+
         return Ok(MapToDto(barber));
+    }
+
+    [HttpPut("goal")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> SetGoal([FromBody] SetBarberGoalDto dto, CancellationToken ct)
+    {
+        if (dto.Amount is < 0 or > 1_000_000)
+            return BadRequest("A meta mensal deve estar entre R$ 0 e R$ 1.000.000.");
+
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
+        barber.SetMonthlyGoal(dto.Amount);
+        barberRepo.Update(barber);
+        await barberRepo.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPut("profile")]
     [Authorize(Roles = "Barber")]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateBarberProfileDto dto, CancellationToken ct)
     {
+        if (!string.IsNullOrWhiteSpace(dto.FidelixUrl) &&
+            (!Uri.TryCreate(dto.FidelixUrl, UriKind.Absolute, out var fidelixUri) ||
+             (fidelixUri.Scheme != Uri.UriSchemeHttps && fidelixUri.Scheme != Uri.UriSchemeHttp)))
+            return BadRequest("O link do Fidelix deve começar com http:// ou https://.");
+
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var barber = await barberRepo.GetByUserIdAsync(userId, ct);
         if (barber == null) return NotFound();
@@ -46,20 +96,38 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         barber.UpdateProfile(dto.ShopName, dto.BarberName, dto.WhatsApp,
             dto.Description, dto.Specialties, dto.Address, dto.City,
             dto.Neighborhood, dto.State, null,
-            dto.AcceptsPix, dto.AcceptsCard, dto.AcceptsCash, dto.PixKey);
+            dto.AcceptsPix, dto.AcceptsCard, dto.AcceptsCash, dto.PixKey,
+            dto.AccentColor, dto.CatalogStyle);
+        barber.SetFidelixUrl(dto.FidelixUrl);
+
+        if (dto.Latitude.HasValue && dto.Longitude.HasValue)
+        {
+            barber.SetLocation(dto.Latitude.Value, dto.Longitude.Value);
+        }
+        else if (!string.IsNullOrWhiteSpace(dto.Address))
+        {
+            var geo = await TryGeocodeAsync(barber, ct);
+            if (geo.HasValue) barber.SetLocation(geo.Value.Latitude, geo.Value.Longitude);
+        }
+
         barberRepo.Update(barber);
         await barberRepo.SaveChangesAsync(ct);
         return NoContent();
     }
 
+    // Endpoint legado (Entrega 2 congelada, sem chamador ativo no frontend hoje — confirmado na
+    // auditoria da Entrega 3). StartTime/EndTime viram um resumo (menor início / maior fim entre
+    // os períodos do dia) desde que a disponibilidade passou a ser modelada em AvailabilityPeriod.
     [HttpGet("{id:guid}/availability")]
     public async Task<ActionResult<IEnumerable<AvailabilityDto>>> GetAvailability(Guid id, CancellationToken ct)
     {
         var barber = await barberRepo.GetWithDetailsAsync(id, ct);
         if (barber == null) return NotFound();
-        return Ok(barber.Availabilities.Select(a => new AvailabilityDto(
-            a.Id, a.DayOfWeek.ToString(), a.StartTime.ToString(@"hh\:mm"),
-            a.EndTime.ToString(@"hh\:mm"), a.SlotIntervalMinutes, a.IsWorking)));
+        return Ok(barber.Availabilities.Where(a => a.ProfessionalId == null).Select(a => new AvailabilityDto(
+            a.Id, a.DayOfWeek.ToString(),
+            (a.Periods.Count > 0 ? a.Periods.Min(p => p.StartTime) : TimeSpan.Zero).ToString(@"hh\:mm"),
+            (a.Periods.Count > 0 ? a.Periods.Max(p => p.EndTime) : TimeSpan.Zero).ToString(@"hh\:mm"),
+            a.SlotIntervalMinutes, a.IsWorking)));
     }
 
     [HttpPost("banner")]
@@ -68,8 +136,31 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
     {
         if (file.Length == 0) return BadRequest("Arquivo inválido.");
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
         using var stream = file.OpenReadStream();
         var url = await fileStorage.UploadAsync(stream, file.FileName, $"banners/{userId}", ct);
+        barber.SetBannerUrl(url);
+        barberRepo.Update(barber);
+        await barberRepo.SaveChangesAsync(ct);
+        return Ok(new { url });
+    }
+
+    [HttpPost("logo")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<string>> UploadLogo(IFormFile file, CancellationToken ct)
+    {
+        if (file.Length == 0) return BadRequest("Arquivo inválido.");
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
+        using var stream = file.OpenReadStream();
+        var url = await fileStorage.UploadAsync(stream, file.FileName, $"logos/{userId}", ct);
+        barber.SetLogoUrl(url);
+        barberRepo.Update(barber);
+        await barberRepo.SaveChangesAsync(ct);
         return Ok(new { url });
     }
 
@@ -79,7 +170,7 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         var barber = await barberRepo.GetWithDetailsAsync(id, ct);
         if (barber == null) return NotFound();
         return Ok(barber.Services.Where(s => s.IsActive).Select(s =>
-            new ServiceDto(s.Id, s.Name, s.Description, s.Price, s.DurationMinutes, s.ImageUrl)));
+            new ServiceDto(s.Id, s.Name, s.Description, s.Price, s.DurationMinutes, s.ImageUrl, s.Category)));
     }
 
     [HttpGet("{id:guid}/reviews")]
@@ -87,7 +178,7 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
     {
         var barber = await barberRepo.GetWithDetailsAsync(id, ct);
         if (barber == null) return NotFound();
-        return Ok(barber.Reviews.Select(r => new ReviewDto(
+        return Ok(barber.Reviews.OrderByDescending(r => r.CreatedAt).Take(10).Select(r => new ReviewDto(
             r.Id, r.AppointmentId, r.ClientProfile?.User?.Name ?? "", r.ClientProfile?.User?.ProfilePhotoUrl,
             r.Rating, r.Comment, r.CreatedAt)));
     }
@@ -128,8 +219,13 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
     [Authorize(Roles = "Barber")]
     public async Task<IActionResult> DeletePhoto(Guid photoId, [FromServices] BarberShop.Infrastructure.Data.AppDbContext db, CancellationToken ct)
     {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
         var photo = await db.BarberPhotos.FindAsync([photoId], ct);
         if (photo == null) return NotFound();
+        if (photo.BarberProfileId != barber.Id) return Forbid();
         photo.Deactivate();
         db.BarberPhotos.Update(photo);
         await db.SaveChangesAsync(ct);
@@ -209,18 +305,44 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         return Ok(new { link = whatsApp.GetWhatsAppLink(barber.WhatsApp, defaultMsg) });
     }
 
-    private static BarberSummaryDto MapToSummary(BarberProfile b) => new(
+    private static BarberSummaryDto MapToSummary(BarberProfile b, double? lat = null, double? lng = null) => new(
         b.Id, b.ShopName, b.BarberName, b.City, b.Neighborhood,
         b.BannerUrl, b.User?.ProfilePhotoUrl, b.AverageRating, b.TotalReviews,
         b.Services.Any() ? b.Services.Min(s => s.Price) : null,
-        b.Specialties, null);
+        b.Specialties,
+        lat.HasValue && lng.HasValue && b.Latitude.HasValue && b.Longitude.HasValue
+            ? Math.Round(BarberShop.Application.Common.GeoUtils.HaversineKm(lat.Value, lng.Value, b.Latitude.Value, b.Longitude.Value), 1)
+            : null);
 
     private static BarberProfileDto MapToDto(BarberProfile b) => new(
         b.Id, b.UserId, b.ShopName, b.BarberName, b.WhatsApp,
         b.Description, b.Specialties, b.Address, b.City, b.Neighborhood, b.State,
-        b.Latitude, b.Longitude, b.BannerUrl, b.User?.ProfilePhotoUrl,
+        b.Latitude, b.Longitude, b.BannerUrl, b.LogoUrl, b.User?.ProfilePhotoUrl,
         b.AverageRating, b.TotalReviews, b.IsVerified,
-        b.AcceptsPix, b.AcceptsCard, b.AcceptsCash, b.PixKey,
-        b.Services.Where(s => s.IsActive).Select(s => new ServiceDto(s.Id, s.Name, s.Description, s.Price, s.DurationMinutes, s.ImageUrl)).ToList(),
+        b.AcceptsPix, b.AcceptsCard, b.AcceptsCash, b.PixKey, b.AccentColor, b.CatalogStyle, b.FidelixUrl, b.MonthlyGoal,
+        b.Services.Where(s => s.IsActive).Select(s => new ServiceDto(s.Id, s.Name, s.Description, s.Price, s.DurationMinutes, s.ImageUrl, s.Category)).ToList(),
         b.Photos.Where(p => p.IsActive).Select(p => new BarberPhotoDto(p.Id, p.Url, p.Description, p.IsPortfolio)).ToList());
+
+    [HttpPost("clients")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> AddClient(
+        [FromBody] AddClientRequest request,
+        [FromServices] BarberShop.Infrastructure.Data.AppDbContext db,
+        [FromServices] BarberShop.Application.Interfaces.IAuthService auth,
+        CancellationToken ct)
+    {
+        var email = request.Email.ToLowerInvariant();
+        var existing = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(db.Users, u => u.Email == email, ct);
+        if (existing) return BadRequest(new { message = "Email já cadastrado." });
+
+        var passwordHash = auth.HashPassword(Guid.NewGuid().ToString());
+        var user = BarberShop.Domain.Entities.User.CreateClient(request.Name, email, passwordHash, request.Phone ?? "");
+        
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { message = "Cliente adicionado com sucesso." });
+    }
 }
+
+public record AddClientRequest(string Name, string Email, string? Phone);

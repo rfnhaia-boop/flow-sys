@@ -1,6 +1,22 @@
 namespace BarberShop.Domain.Enums;
 
-public enum UserType { Client, Barber, Admin }
+public enum UserType { Client, Barber, Admin, Professional, Receptionist }
+
+// Entrega 3, Bloco 2.14 — papel dentro do vínculo com a barbearia (BarberStaffMembership), não
+// no UserType em si. Estruturado pra caber Manager/Assistant depois, sem implementar agora.
+public enum StaffRole { Receptionist }
+
+public enum AppointmentEventType
+{
+    CheckedIn,
+    Called,
+    Started,
+    Completed,
+    Cancelled,
+    Rescheduled,
+    ProfessionalAssigned,
+    MarkedNoShow,
+}
 
 public enum AppointmentStatus
 {
@@ -26,6 +42,10 @@ public enum NotificationType
 public enum OrderStatus { Pending, Paid, Processing, Shipped, Delivered, Cancelled }
 public enum SubscriptionStatus { Active, Expired, Cancelled }
 public enum ProductCategory { Cuidados, Ferramentas, Acessorios, Outros }
+
+public enum PaymentReceivedBy { Shop, Professional, App }
+
+public enum SettlementStatus { Pendente, Repassado }
 
 public enum DayOfWeekEnum
 {

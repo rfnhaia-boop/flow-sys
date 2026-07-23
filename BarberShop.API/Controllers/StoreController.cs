@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Data;
 
 namespace BarberShop.API.Controllers;
 
@@ -35,9 +36,12 @@ public class StoreController(AppDbContext db) : ControllerBase
         [FromQuery] string? category,
         [FromQuery] string? q,
         [FromQuery] bool? featured,
+        [FromQuery] Guid? barberProfileId,
         CancellationToken ct = default)
     {
-        var query = db.Products.Where(p => p.IsActive);
+        var query = barberProfileId.HasValue
+            ? db.Products.Where(p => p.IsActive && p.BarberProfileId == barberProfileId)
+            : db.Products.Where(p => p.IsActive && (p.BarberProfileId == null || p.ListInCentralStore));
         if (!string.IsNullOrWhiteSpace(category) &&
             Enum.TryParse<ProductCategory>(category, true, out var cat))
             query = query.Where(p => p.Category == cat);
@@ -61,11 +65,25 @@ public class StoreController(AppDbContext db) : ControllerBase
 
     // ── Pedidos ────────────────────────────────────────────────────────────
     [HttpPost("orders")]
+    [Authorize(Roles = "Client")]
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderDto dto, CancellationToken ct)
     {
         // Valida itens
         if (dto.Items == null || dto.Items.Count == 0)
             return BadRequest("Carrinho vazio.");
+        if (dto.Items.Count > 50)
+            return BadRequest("O carrinho excede o limite de itens.");
+        if (dto.Items.Any(i => i.Quantity is < 1 or > 100))
+            return BadRequest("A quantidade de cada produto deve estar entre 1 e 100.");
+        if (dto.Items.Select(i => i.ProductId).Distinct().Count() != dto.Items.Count)
+            return BadRequest("O mesmo produto não pode aparecer mais de uma vez no carrinho.");
+
+        var clientProfile = await db.ClientProfiles.FirstOrDefaultAsync(c => c.UserId == UserId, ct);
+        if (clientProfile == null) return Unauthorized();
+
+        // Mantém a verificação e a baixa de estoque na mesma transação serializável.
+        // Assim duas compras concorrentes não confirmam o mesmo saldo simultaneamente.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
         var productIds = dto.Items.Select(i => i.ProductId).ToList();
         var products = await db.Products.Where(p => productIds.Contains(p.Id) && p.IsActive).ToListAsync(ct);
@@ -76,18 +94,14 @@ public class StoreController(AppDbContext db) : ControllerBase
         {
             var product = products.FirstOrDefault(p => p.Id == item.ProductId);
             if (product == null) return BadRequest($"Produto não encontrado: {item.ProductId}");
+            if (product.Price <= 0) return BadRequest($"Produto com preço inválido: {product.Name}");
             if (product.Stock < item.Quantity) return BadRequest($"Estoque insuficiente: {product.Name}");
             total += product.Price * item.Quantity;
             items.Add((product, item.Quantity));
         }
 
         // Descobre clientProfile se logado
-        Guid? clientProfileId = null;
-        if (UserId.HasValue)
-        {
-            var cp = await db.ClientProfiles.FirstOrDefaultAsync(c => c.UserId == UserId, ct);
-            clientProfileId = cp?.Id;
-        }
+        Guid? clientProfileId = clientProfile.Id;
 
         // Descobre barbeiro referral
         Guid? referralBarberId = dto.ReferralBarberId;
@@ -111,17 +125,31 @@ public class StoreController(AppDbContext db) : ControllerBase
         }
 
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return CreatedAtAction(nameof(GetOrder), new { id = order.Id }, new { orderId = order.Id, total });
     }
 
     [HttpPut("orders/{id:guid}/pay")]
+    [Authorize(Roles = "Client")]
     public async Task<IActionResult> PayOrder(Guid id, [FromBody] PayOrderDto dto, CancellationToken ct)
     {
-        var order = await db.Orders.Include(o => o.Commission).FirstOrDefaultAsync(o => o.Id == id, ct);
-        if (order == null) return NotFound();
-        if (order.Status != OrderStatus.Pending) return BadRequest("Pedido já processado.");
+        var clientProfile = await db.ClientProfiles.FirstOrDefaultAsync(c => c.UserId == UserId, ct);
+        if (clientProfile == null) return Unauthorized();
 
-        order.MarkPaid(dto.PaymentMethod);
+        var order = await db.Orders.AsNoTracking().Include(o => o.Commission).FirstOrDefaultAsync(o => o.Id == id, ct);
+        if (order == null || order.ClientProfileId != clientProfile.Id) return NotFound();
+        if (order.Status != OrderStatus.Pending) return BadRequest("Pedido já processado.");
+        if (string.IsNullOrWhiteSpace(dto.PaymentMethod)) return BadRequest("Forma de pagamento é obrigatória.");
+
+        // A transição só é válida se o pedido ainda estiver pendente. Isso impede que
+        // o serviço de expiração e duas confirmações concorrentes alterem o pedido duas vezes.
+        var updated = await db.Orders
+            .Where(o => o.Id == id && o.ClientProfileId == clientProfile.Id && o.Status == OrderStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(o => o.Status, OrderStatus.Paid)
+                .SetProperty(o => o.PaymentMethod, dto.PaymentMethod.Trim())
+                .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), ct);
+        if (updated == 0) return BadRequest("Pedido já processado ou expirado.");
 
         // Gera comissão se houver barbeiro referral
         if (order.ReferralBarberId.HasValue && order.Commission == null)
@@ -139,12 +167,16 @@ public class StoreController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("orders/{id:guid}")]
+    [Authorize(Roles = "Client")]
     public async Task<IActionResult> GetOrder(Guid id, CancellationToken ct)
     {
+        var clientProfile = await db.ClientProfiles.FirstOrDefaultAsync(c => c.UserId == UserId, ct);
+        if (clientProfile == null) return Unauthorized();
+
         var order = await db.Orders
             .Include(o => o.Items).ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
-        if (order == null) return NotFound();
+        if (order == null || order.ClientProfileId != clientProfile.Id) return NotFound();
         return Ok(MapOrder(order));
     }
 
@@ -213,7 +245,7 @@ public class StoreController(AppDbContext db) : ControllerBase
     {
         p.Id, p.Name, p.Description, p.Price,
         category = p.Category.ToString(),
-        p.ImageUrl, p.Stock, p.IsFeatured, p.IsActive
+        p.ImageUrl, p.Stock, p.IsFeatured, p.IsActive, p.BarberProfileId, p.ListInCentralStore
     };
 
     private static object MapOrder(Order o) => new

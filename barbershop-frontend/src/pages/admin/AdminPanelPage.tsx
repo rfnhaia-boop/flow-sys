@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Shield, Package, Users, ShoppingCart, CheckCircle, X,
   Plus, Pencil, Trash2, Save, Clock, LogOut, Bell, Tag,
-  AtSign, Phone, Mail, Send, Globe, Search, Download, UserCircle
+  AtSign, Phone, Mail, Send, Globe, Search, Download, UserCircle, Camera, Check
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import toast from 'react-hot-toast';
@@ -42,6 +42,7 @@ export function AdminPanelPage() {
   const [reviewNote, setReviewNote] = useState('');
   const [clientSearch, setClientSearch] = useState('');
   const [clientPage, setClientPage] = useState(1);
+  const [packsModalOpen, setPacksModalOpen] = useState(false);
 
   // Notificações
   const [notif, setNotif] = useState({ title: '', message: '', target: 'all', actionUrl: '', email: '' });
@@ -50,6 +51,7 @@ export function AdminPanelPage() {
   const [storeForm, setStoreForm] = useState({
     storeName: '', description: '', promoBannerText: '', promoLinkUrl: '',
     promoActive: false, contactEmail: '', contactWhatsApp: '', instagramUrl: '',
+    visualStyle: 'Dark Neon',
     bannerImage: null as File | null,
   });
   const [storeBannerPreview, setStoreBannerPreview] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function AdminPanelPage() {
       contactEmail: storeInfo.contactEmail ?? '',
       contactWhatsApp: storeInfo.contactWhatsApp ?? '',
       instagramUrl: storeInfo.instagramUrl ?? '',
+      visualStyle: storeInfo.visualStyle ?? 'Dark Neon',
     }));
   }, [storeInfo]);
 
@@ -211,24 +214,26 @@ export function AdminPanelPage() {
   const STATUS_LABELS: Record<string, string> = { Pending: 'Pendente', Approved: 'Aprovado', Rejected: 'Rejeitado' };
 
   return (
-    <div className="min-h-screen bg-gray-950">
+    <div className="min-h-screen" style={{ background: '#0a0a0a' }}>
       {/* Header */}
-      <header className="bg-gray-900 border-b border-gray-800 sticky top-0 z-40">
+      <header className="sticky top-0 z-40" style={{ background: 'rgba(10,10,10,0.85)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Shield className="w-5 h-5 text-amber-400" />
-            <span className="font-bold text-white">Painel Admin</span>
-            <span className="text-gray-600 text-sm">· {user?.name}</span>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.15)' }}>
+              <Shield className="w-4 h-4 text-amber-400" />
+            </div>
+            <span className="font-bold text-white text-sm tracking-wide">Painel Admin</span>
+            <span className="text-zinc-600 text-xs">· {user?.name}</span>
           </div>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-gray-500 hover:text-gray-300 text-sm transition-colors">
-            <LogOut size={14} /> Sair
+          <button onClick={handleLogout} className="flex items-center gap-2 text-zinc-500 hover:text-zinc-300 text-xs transition-colors">
+            <LogOut size={13} /> Sair
           </button>
         </div>
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* Tabs */}
-        <div translate="no" className="flex gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1 mb-8 w-fit flex-wrap">
+        <div translate="no" className="flex gap-1 p-1.5 mb-8 w-fit flex-wrap rounded-2xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
           {([
             { id: 'solicitacoes', label: 'Solicitações',   icon: <Clock        size={14} />, badge: pending.length },
             { id: 'loja-info',    label: 'Info da Loja',   icon: <Tag          size={14} /> },
@@ -239,7 +244,11 @@ export function AdminPanelPage() {
             { id: 'admins',       label: 'Admins',          icon: <Users        size={14} /> },
           ] as const).map(t => (
             <button key={t.id} onClick={() => setTab(t.id as AdminTab)}
-              className={`relative flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${tab === t.id ? 'bg-amber-500 text-white' : 'text-gray-400 hover:text-gray-200'}`}>
+              className="relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all"
+              style={tab === t.id
+                ? { background: 'rgba(255,255,255,0.07)', backdropFilter: 'blur(12px)', color: '#f59e0b', border: '1px solid rgba(255,255,255,0.08)' }
+                : { color: '#71717a', border: '1px solid transparent' }
+              }>
               {t.icon} {t.label}
               {'badge' in t && t.badge > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
@@ -262,7 +271,7 @@ export function AdminPanelPage() {
             ) : (
               <div className="space-y-4">
                 {(requests as AdminReq[]).map(req => (
-                  <div key={req.id} className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+                  <div key={req.id} className="glass-card !rounded-2xl p-5">
                     <div className="flex items-start justify-between gap-4 flex-wrap">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-3 mb-1 flex-wrap">
@@ -328,11 +337,11 @@ export function AdminPanelPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {products.map(p => (
-                  <div key={p.id} className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+                  <div key={p.id} className="glass-card !rounded-2xl overflow-hidden">
                     {p.imageUrl ? (
                       <img src={p.imageUrl} alt={p.name} className="w-full h-36 object-cover" />
                     ) : (
-                      <div className="w-full h-36 bg-gray-800 flex items-center justify-center">
+                      <div className="w-full h-36 bg-white/[0.04] flex items-center justify-center">
                         <Package size={28} className="text-gray-600" />
                       </div>
                     )}
@@ -345,7 +354,7 @@ export function AdminPanelPage() {
                       <p className="text-lg font-extrabold text-amber-400 mb-3">R$ {p.price.toFixed(2)}</p>
                       <div className="flex gap-2">
                         <button onClick={() => openEdit(p)}
-                          className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-gray-800 text-gray-400 hover:bg-gray-700 text-xs font-medium transition-colors">
+                          className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-white/[0.05] text-zinc-400 hover:bg-white/[0.08] text-xs font-medium transition-colors">
                           <Pencil size={11} /> Editar
                         </button>
                         <button onClick={() => { if (confirm('Remover?')) deleteMutation.mutate(p.id); }}
@@ -373,7 +382,7 @@ export function AdminPanelPage() {
             ) : (
               <div className="space-y-3">
                 {(orders as any[]).map(o => (
-                  <div key={o.id} className="bg-gray-900 border border-gray-800 rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap">
+                  <div key={o.id} className="glass-card !rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap">
                     <div>
                       <p className="font-semibold text-white text-sm">{o.customerName ?? 'Cliente'}</p>
                       <p className="text-xs text-gray-500">{o.customerEmail} · {o.itemCount} item(s)</p>
@@ -396,7 +405,7 @@ export function AdminPanelPage() {
         {tab === 'loja-info' && (
           <div className="max-w-2xl">
             <h2 className="text-xl font-bold text-white mb-5">Informações da Loja</h2>
-            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-5">
+            <div className="glass-card !rounded-2xl p-6 space-y-5">
 
               {/* Banner */}
               <div>
@@ -405,7 +414,7 @@ export function AdminPanelPage() {
                   {(storeBannerPreview ?? storeInfo?.bannerUrl) ? (
                     <img src={storeBannerPreview ?? storeInfo?.bannerUrl} alt="banner" className="w-full h-40 object-cover rounded-xl" />
                   ) : (
-                    <div className="w-full h-40 bg-gray-800 rounded-xl flex items-center justify-center border-2 border-dashed border-gray-700">
+                    <div className="w-full h-40 bg-gray-800 rounded-xl flex items-center justify-center border-2 border-dashed border-white/[0.08]">
                       <Tag size={28} className="text-gray-600" />
                     </div>
                   )}
@@ -419,16 +428,16 @@ export function AdminPanelPage() {
                 </div>
               </div>
 
-              <DarkField label="Nome da loja" value={storeForm.storeName} onChange={v => setStoreForm(s => ({ ...s, storeName: v }))} placeholder="BarberShop Loja" />
+              <DarkField label="Nome da loja" value={storeForm.storeName} onChange={v => setStoreForm(s => ({ ...s, storeName: v }))} placeholder="Flow Loja" />
 
               <div>
                 <label className="block text-xs text-gray-400 mb-1">Descrição</label>
                 <textarea value={storeForm.description} onChange={e => setStoreForm(s => ({ ...s, description: e.target.value }))}
                   rows={3} placeholder="Fale sobre a loja, diferenciais, missão..."
-                  className="w-full px-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm resize-none" />
+                  className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm resize-none" />
               </div>
 
-              <div className="border-t border-gray-800 pt-4">
+              <div className="border-t border-white/[0.04] pt-4">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Banner promocional</p>
                 <label className="flex items-center gap-3 mb-3 cursor-pointer">
                   <input type="checkbox" checked={storeForm.promoActive} onChange={e => setStoreForm(s => ({ ...s, promoActive: e.target.checked }))}
@@ -441,28 +450,49 @@ export function AdminPanelPage() {
                 </div>
               </div>
 
-              <div className="border-t border-gray-800 pt-4">
+              <div className="border-t border-white/[0.04] pt-4">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Contato</p>
                 <div className="space-y-3">
                   <div className="relative">
                     <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                     <input value={storeForm.contactEmail} onChange={e => setStoreForm(s => ({ ...s, contactEmail: e.target.value }))}
                       placeholder="contato@barbershop.com" type="email"
-                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
                   </div>
                   <div className="relative">
                     <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                     <input value={storeForm.contactWhatsApp} onChange={e => setStoreForm(s => ({ ...s, contactWhatsApp: e.target.value }))}
                       placeholder="(11) 99999-9999"
-                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
                   </div>
                   <div className="relative">
                     <AtSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                     <input value={storeForm.instagramUrl} onChange={e => setStoreForm(s => ({ ...s, instagramUrl: e.target.value }))}
                       placeholder="https://instagram.com/sua_loja"
-                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+                      className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
                   </div>
                 </div>
+              </div>
+
+              <div className="border-t border-white/[0.04] pt-4">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Aparência do Agendamento</p>
+                <button 
+                  onClick={() => setPacksModalOpen(true)} 
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] hover:bg-white/[0.08] transition-colors text-left"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-500">
+                      <Camera size={16} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-white">Estilo Visual dos Serviços (Packs)</p>
+                      <p className="text-xs text-zinc-500">Altere o tema visual dos serviços</p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
+                    {storeForm.visualStyle}
+                  </span>
+                </button>
               </div>
 
               <Button onClick={() => saveStoreInfoMutation.mutate()} loading={saveStoreInfoMutation.isPending} className="w-full" size="lg">
@@ -477,7 +507,7 @@ export function AdminPanelPage() {
           <div className="max-w-2xl">
             <h2 className="text-xl font-bold text-white mb-5">Enviar Notificação</h2>
 
-            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6 space-y-4">
+            <div className="glass-card !rounded-2xl p-6 mb-6 space-y-4">
               <div>
                 <label className="block text-xs text-gray-400 mb-2">Destinatários</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -488,7 +518,7 @@ export function AdminPanelPage() {
                     { id: 'specific', label: 'E-mail específico' },
                   ].map(t => (
                     <button key={t.id} onClick={() => setNotif(n => ({ ...n, target: t.id }))}
-                      className={`py-2 px-3 rounded-xl text-xs font-medium border transition-all ${notif.target === t.id ? 'border-amber-500 bg-amber-500/20 text-amber-400' : 'border-gray-700 text-gray-500 hover:border-gray-600 hover:text-gray-300'}`}>
+                      className={`py-2 px-3 rounded-xl text-xs font-medium border transition-all ${notif.target === t.id ? 'border-amber-500 bg-amber-500/20 text-amber-400' : 'border-white/[0.06] text-zinc-500 hover:border-white/[0.12] hover:text-zinc-300'}`}>
                       {t.label}
                     </button>
                   ))}
@@ -500,7 +530,7 @@ export function AdminPanelPage() {
                   <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input value={notif.email} onChange={e => setNotif(n => ({ ...n, email: e.target.value }))}
                     placeholder="usuario@email.com" type="email"
-                    className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+                    className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
                 </div>
               )}
 
@@ -510,7 +540,7 @@ export function AdminPanelPage() {
                 <label className="block text-xs text-gray-400 mb-1">Mensagem *</label>
                 <textarea value={notif.message} onChange={e => setNotif(n => ({ ...n, message: e.target.value }))}
                   rows={4} placeholder="Escreva a mensagem que os usuários verão na notificação..."
-                  className="w-full px-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm resize-none" />
+                  className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm resize-none" />
                 <p className="text-xs text-gray-600 mt-1">{notif.message.length} caracteres</p>
               </div>
 
@@ -518,12 +548,12 @@ export function AdminPanelPage() {
                 <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                 <input value={notif.actionUrl} onChange={e => setNotif(n => ({ ...n, actionUrl: e.target.value }))}
                   placeholder="Link ao clicar (ex: /loja)"
-                  className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+                  className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
               </div>
 
               {/* Preview */}
               {(notif.title || notif.message) && (
-                <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
+                <div className="glass-card !rounded-xl p-4">
                   <p className="text-xs text-gray-500 mb-2">Preview da notificação</p>
                   <p className="text-sm font-semibold text-white">{notif.title || 'Título...'}</p>
                   <p className="text-xs text-gray-400 mt-0.5">{notif.message || 'Mensagem...'}</p>
@@ -546,7 +576,7 @@ export function AdminPanelPage() {
                 <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Histórico recente</h3>
                 <div className="space-y-2">
                   {(notifHistory as any[]).map((n: any, i: number) => (
-                    <div key={i} className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-start justify-between gap-3">
+                    <div key={i} className="glass-card !rounded-xl p-4 flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{n.title}</p>
                         <p className="text-xs text-gray-500 truncate">{n.message}</p>
@@ -587,7 +617,7 @@ export function AdminPanelPage() {
                 value={clientSearch}
                 onChange={e => { setClientSearch(e.target.value); setClientPage(1); }}
                 placeholder="Buscar por nome ou e-mail..."
-                className="w-full pl-9 pr-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                className="w-full pl-9 pr-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 text-sm"
               />
             </div>
 
@@ -600,7 +630,7 @@ export function AdminPanelPage() {
               <>
                 <div className="space-y-3">
                   {clients.map((c: any) => (
-                    <div key={c.id} className="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex items-center gap-4">
+                    <div key={c.id} className="glass-card !rounded-2xl p-4 flex items-center gap-4">
                       {c.profilePhotoUrl ? (
                         <img src={c.profilePhotoUrl} alt="" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
                       ) : (
@@ -622,12 +652,12 @@ export function AdminPanelPage() {
                 {clientsData?.pages > 1 && (
                   <div className="flex items-center justify-center gap-2 mt-5">
                     <button onClick={() => setClientPage(p => Math.max(1, p - 1))} disabled={clientPage === 1}
-                      className="px-4 py-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-400 hover:text-white disabled:opacity-30 text-sm transition-colors">
+                      className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] text-zinc-400 hover:text-white disabled:opacity-30 text-sm transition-colors">
                       Anterior
                     </button>
                     <span className="text-gray-500 text-sm">{clientPage} / {clientsData.pages}</span>
                     <button onClick={() => setClientPage(p => Math.min(clientsData.pages, p + 1))} disabled={clientPage === clientsData.pages}
-                      className="px-4 py-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-400 hover:text-white disabled:opacity-30 text-sm transition-colors">
+                      className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] text-zinc-400 hover:text-white disabled:opacity-30 text-sm transition-colors">
                       Próxima
                     </button>
                   </div>
@@ -643,7 +673,7 @@ export function AdminPanelPage() {
             <h2 className="text-xl font-bold text-white mb-5">Administradores ativos</h2>
             <div className="space-y-3">
               {(admins as any[]).map(a => (
-                <div key={a.id} className="bg-gray-900 border border-gray-800 rounded-2xl p-5 flex items-center gap-4">
+                <div key={a.id} className="glass-card !rounded-2xl p-5 flex items-center gap-4">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/20 flex items-center justify-center flex-shrink-0">
                     <span className="text-amber-400 font-bold text-sm">{a.name[0]}</span>
                   </div>
@@ -662,7 +692,7 @@ export function AdminPanelPage() {
       {/* Modal produto */}
       {modal.open && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-800 rounded-3xl p-6 max-w-md w-full shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="glass-panel !rounded-3xl p-6 max-w-md w-full shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-xl font-bold text-white">{modal.editing ? 'Editar produto' : 'Novo produto'}</h2>
               <button onClick={() => setModal({ open: false, editing: null })} className="text-gray-500 hover:text-gray-300">
@@ -677,7 +707,7 @@ export function AdminPanelPage() {
                   {preview ? (
                     <img src={preview} alt="" className="w-full h-40 object-cover rounded-xl" />
                   ) : (
-                    <div className="w-full h-40 bg-gray-800 rounded-xl flex items-center justify-center border-2 border-dashed border-gray-700">
+                    <div className="w-full h-40 bg-gray-800 rounded-xl flex items-center justify-center border-2 border-dashed border-white/[0.08]">
                       <Package size={28} className="text-gray-600" />
                     </div>
                   )}
@@ -695,7 +725,7 @@ export function AdminPanelPage() {
                 <label className="block text-xs text-gray-400 mb-1">Descrição</label>
                 <textarea value={form.description} onChange={e => setForm(d => ({ ...d, description: e.target.value }))}
                   rows={2} placeholder="Descreva o produto..."
-                  className="w-full px-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none text-sm" />
+                  className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm resize-none text-sm" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <DarkField label="Preço (R$) *" value={form.price} onChange={v => setForm(d => ({ ...d, price: v }))} placeholder="0.00" type="number" />
@@ -725,6 +755,63 @@ export function AdminPanelPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Packs Visuais */}
+      {packsModalOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+          <div className="glass-panel !rounded-3xl p-6 max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2 text-white">
+                <Camera size={20} className="text-amber-500" />
+                <h2 className="text-xl font-bold">Estilo Visual dos Serviços (Packs)</h2>
+              </div>
+              <button onClick={() => setPacksModalOpen(false)} className="text-gray-500 hover:text-white transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <p className="text-sm text-zinc-400 mb-6">
+              Escolha o visual que melhor representa a sua barbearia. As capas dos seus serviços serão atualizadas automaticamente.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                { id: 'Dark Neon', desc: 'Moderno, com letreiros luminosos.', bg: '/packs/neon/pack-neon.jpg' },
+                { id: 'Realista', desc: 'Fotos humanas com alta qualidade.', bg: '/packs/human/pack-human.jpg' },
+                { id: 'Minimalista', desc: 'Cores claras e sofisticado.', bg: '/packs/minimalist/pack-minimalist.jpg' },
+                { id: 'Old School', desc: 'Estilo vintage clássico.', bg: '/packs/vintage/pack-vintage.jpg' },
+                { id: 'Graffiti', desc: 'Cultura urbana e arte de rua.', bg: '/packs/catalog/service_image_1.jpg' },
+                { id: 'Premium Gold', desc: 'Mármore escuro com detalhes dourados.', bg: '/packs/catalog/service_image_19.jpg' }
+              ].map(pack => (
+                <div 
+                  key={pack.id}
+                  onClick={() => {
+                    setStoreForm(s => ({ ...s, visualStyle: pack.id }));
+                    setPacksModalOpen(false);
+                    toast.success(`Estilo ${pack.id} aplicado com sucesso!`);
+                  }}
+                  className={`relative cursor-pointer rounded-2xl overflow-hidden h-40 border-2 transition-all ${storeForm.visualStyle === pack.id ? 'border-amber-500 scale-[1.02]' : 'border-white/[0.05] hover:border-white/[0.2]'}`}
+                >
+                  <img src={pack.bg} alt={pack.id} className="absolute inset-0 w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent" />
+                  
+                  {storeForm.visualStyle === pack.id && (
+                    <div className="absolute top-3 right-3 bg-amber-500 text-black p-1 rounded-full">
+                      <Check size={14} strokeWidth={3} />
+                    </div>
+                  )}
+
+                  <div className="absolute bottom-0 left-0 w-full p-4">
+                    <h3 className="text-white font-bold mb-0.5">{pack.id}</h3>
+                    <p className="text-xs text-zinc-400 line-clamp-1">{pack.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -736,7 +823,7 @@ function DarkField({ label, value, onChange, placeholder, type = 'text' }: {
     <div>
       <label className="block text-xs text-gray-400 mb-1">{label}</label>
       <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        className="w-full px-4 py-3 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
+        className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-amber-500/50 backdrop-blur-sm text-sm" />
     </div>
   );
 }

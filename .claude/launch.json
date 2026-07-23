@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "barbershop-frontend",
+      "port": 5173,
+      "autoPort": true
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "logs", "-f", "frontend"],
+      "port": 3000
+    }
+  ]
+}

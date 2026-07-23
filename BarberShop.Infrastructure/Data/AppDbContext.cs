@@ -1,10 +1,19 @@
 using BarberShop.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace BarberShop.Infrastructure.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    private class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        v => v,
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
     public DbSet<User> Users => Set<User>();
     public DbSet<BarberProfile> BarberProfiles => Set<BarberProfile>();
     public DbSet<ClientProfile> ClientProfiles => Set<ClientProfile>();
@@ -12,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Availability> Availabilities => Set<Availability>();
     public DbSet<DayOff> DaysOff => Set<DayOff>();
+    public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostPhoto> PostPhotos => Set<PostPhoto>();
     public DbSet<BarberPhoto> BarberPhotos => Set<BarberPhoto>();
@@ -27,6 +37,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BarberSubscription> BarberSubscriptions => Set<BarberSubscription>();
     public DbSet<AdminRequest> AdminRequests => Set<AdminRequest>();
     public DbSet<StoreInfo> StoreInfos => Set<StoreInfo>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<UserCoupon> UserCoupons => Set<UserCoupon>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<BarberPromotion> BarberPromotions => Set<BarberPromotion>();
+    public DbSet<BookingUpsell> BookingUpsells => Set<BookingUpsell>();
+    public DbSet<AppointmentUpsellItem> AppointmentUpsellItems => Set<AppointmentUpsellItem>();
+    public DbSet<Professional> Professionals => Set<Professional>();
+    public DbSet<ProfessionalPhoto> ProfessionalPhotos => Set<ProfessionalPhoto>();
+    public DbSet<ProfessionalServiceCommission> ProfessionalServiceCommissions => Set<ProfessionalServiceCommission>();
+    public DbSet<BarberStaffMembership> BarberStaffMemberships => Set<BarberStaffMembership>();
+    public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,7 +101,67 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(x => x.BarberProfileId);
             e.HasOne(x => x.Service).WithMany(x => x.Appointments)
                 .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.UserCoupon).WithOne(x => x.Appointment)
+                .HasForeignKey<Appointment>(x => x.UserCouponId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Professional).WithMany()
+                .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.DiscountAmount).HasColumnType("decimal(10,2)");
+            e.Property(x => x.FinalPrice).HasColumnType("decimal(10,2)");
+            e.Property(x => x.UpsellsTotal).HasColumnType("decimal(10,2)");
+            e.Property(x => x.SettlementStatus).HasConversion<string>();
+        });
+
+        // Professional
+        modelBuilder.Entity<Professional>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ProfessionalPhoto
+        modelBuilder.Entity<ProfessionalPhoto>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.Professional).WithMany()
+                .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ProfessionalServiceCommission
+        modelBuilder.Entity<ProfessionalServiceCommission>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.ProfessionalId, x.ServiceId }).IsUnique();
+            e.Property(x => x.ServiceCommissionPercent).HasColumnType("decimal(5,2)");
+            e.HasOne(x => x.Professional).WithMany()
+                .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Service).WithMany()
+                .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // BarberStaffMembership
+        modelBuilder.Entity<BarberStaffMembership>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Role).HasConversion<string>();
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<BarberProfile>().WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.BarberProfileId });
+        });
+
+        // AppointmentEvent
+        modelBuilder.Entity<AppointmentEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EventType).HasConversion<string>();
+            e.HasOne<Appointment>().WithMany()
+                .HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.AppointmentId);
         });
 
         // Availability
@@ -90,14 +171,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.BarberProfile).WithMany(x => x.Availabilities)
                 .HasForeignKey(x => x.BarberProfileId);
             e.Property(x => x.DayOfWeek).HasConversion<string>();
+            // ProfessionalId é só uma FK "solta" (sem navegação formal pra Professional) — nulo
+            // representa a regra padrão da barbearia, preenchido é o override daquele profissional.
+            // Não é único no banco de propósito — a semântica de NULL não é uniforme entre SQLite
+            // e Postgres pra unique index; a unicidade é garantida na aplicação (AvailabilityService
+            // sempre substitui o conjunto inteiro numa transação: apaga tudo do escopo e recria).
+            e.HasIndex(x => new { x.BarberProfileId, x.ProfessionalId, x.DayOfWeek });
+        });
+
+        // AvailabilityPeriod
+        modelBuilder.Entity<AvailabilityPeriod>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.Availability).WithMany(x => x.Periods)
+                .HasForeignKey(x => x.AvailabilityId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.AvailabilityId);
         });
 
         // DayOff
         modelBuilder.Entity<DayOff>(e =>
         {
             e.HasKey(x => x.Id);
-            e.HasOne(x => x.Availability).WithMany(x => x.DaysOff)
-                .HasForeignKey(x => x.AvailabilityId);
+            e.HasOne<BarberProfile>().WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.BarberProfileId, x.ProfessionalId, x.DateFrom, x.DateTo });
+        });
+
+        // ScheduleBlock
+        modelBuilder.Entity<ScheduleBlock>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne<BarberProfile>().WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.BarberProfileId, x.ProfessionalId, x.StartAt, x.EndAt });
         });
 
         // Post
@@ -179,6 +286,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Id);
             e.Property(x => x.Price).HasColumnType("decimal(10,2)");
             e.Property(x => x.Category).HasConversion<string>();
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.SetNull);
         });
 
         // Order
@@ -233,6 +342,70 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Status).HasConversion<string>();
             e.HasOne(x => x.BarberProfile).WithOne(x => x.Subscription)
                 .HasForeignKey<BarberSubscription>(x => x.BarberProfileId);
+        });
+
+        // Coupon
+        modelBuilder.Entity<Coupon>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DiscountValue).HasColumnType("decimal(10,2)");
+            e.HasOne(x => x.TargetBarber).WithMany()
+                .HasForeignKey(x => x.TargetBarberId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // UserCoupon
+        modelBuilder.Entity<UserCoupon>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Coupon).WithMany(x => x.UserCoupons)
+                .HasForeignKey(x => x.CouponId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Promotion
+        modelBuilder.Entity<Promotion>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Category).HasMaxLength(100);
+        });
+
+        // BarberPromotion
+        modelBuilder.Entity<BarberPromotion>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.BarberProfileId, x.PromotionId }).IsUnique();
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Promotion).WithMany(x => x.BarberPromotions)
+                .HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // BookingUpsell
+        modelBuilder.Entity<BookingUpsell>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DiscountPercent).HasColumnType("decimal(5,2)");
+            e.Property(x => x.ItemType).HasConversion<string>();
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany()
+                .HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Service).WithMany()
+                .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // AppointmentUpsellItem
+        modelBuilder.Entity<AppointmentUpsellItem>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ItemType).HasConversion<string>();
+            e.Property(x => x.OriginalPrice).HasColumnType("decimal(10,2)");
+            e.Property(x => x.DiscountPercent).HasColumnType("decimal(5,2)");
+            e.Property(x => x.FinalPrice).HasColumnType("decimal(10,2)");
+            e.HasOne(x => x.Appointment).WithMany(x => x.UpsellItems)
+                .HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

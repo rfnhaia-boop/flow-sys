@@ -15,42 +15,42 @@ namespace BarberShop.Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.0");
+            modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
 
-            modelBuilder.Entity("BarberShop.Domain.Entities.Appointment", b =>
+            modelBuilder.Entity("BarberShop.Domain.Entities.AdminRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("BarberProfileId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CancellationReason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ClientProfileId")
-                        .HasColumnType("TEXT");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("EndsAt")
+                    b.Property<string>("Email")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Notes")
+                    b.Property<string>("Name")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("ReminderSent")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("ScheduledAt")
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("ServiceId")
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReviewedByUserId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -62,13 +62,211 @@ namespace BarberShop.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email");
+
+                    b.ToTable("AdminRequests");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Appointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ArrivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CalledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CheckedInByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("FinalPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PaymentReceivedBy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("ProfessionalAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ProfessionalCommissionPercentSnapshot")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ReminderSent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ScheduledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SettledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SettlementStatus")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ShopAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("UpsellsTotal")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid?>("UserCouponId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
                     b.HasIndex("BarberProfileId");
 
                     b.HasIndex("ClientProfileId");
 
+                    b.HasIndex("ProfessionalId");
+
                     b.HasIndex("ServiceId");
 
+                    b.HasIndex("UserCouponId")
+                        .IsUnique();
+
                     b.ToTable("Appointments");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AppointmentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Metadata")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PerformedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.ToTable("AppointmentEvents");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AppointmentUpsellItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("FinalPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPdvSale")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("OriginalPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.ToTable("AppointmentUpsellItems");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Availability", b =>
@@ -80,20 +278,11 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<Guid>("BarberProfileId")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("BreakEndMinutes")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("BreakStartMinutes")
-                        .HasColumnType("INTEGER");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DayOfWeek")
                         .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<TimeSpan>("EndTime")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
@@ -102,7 +291,38 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<bool>("IsWorking")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SlotIntervalMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId", "ProfessionalId", "DayOfWeek");
+
+                    b.ToTable("Availabilities");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AvailabilityPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AvailabilityId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
                     b.Property<TimeSpan>("StartTime")
@@ -113,9 +333,49 @@ namespace BarberShop.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AvailabilityId");
+
+                    b.ToTable("AvailabilityPeriod");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberCommission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Percentage")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
                     b.HasIndex("BarberProfileId");
 
-                    b.ToTable("Availabilities");
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.ToTable("BarberCommissions");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.BarberPhoto", b =>
@@ -159,14 +419,8 @@ namespace BarberShop.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Address")
+                    b.Property<string>("AccentColor")
                         .HasColumnType("TEXT");
-
-                    b.Property<decimal>("AverageRating")
-                        .HasColumnType("decimal(3,2)");
-
-                    b.Property<bool>("AcceptsPix")
-                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("AcceptsCard")
                         .HasColumnType("INTEGER");
@@ -174,8 +428,14 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<bool>("AcceptsCash")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("PixKey")
+                    b.Property<bool>("AcceptsPix")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Address")
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal>("AverageRating")
+                        .HasColumnType("decimal(3,2)");
 
                     b.Property<string>("BannerUrl")
                         .HasColumnType("TEXT");
@@ -184,13 +444,23 @@ namespace BarberShop.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CatalogStyle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("City")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("CommissionPercent")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FidelixUrl")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
@@ -202,10 +472,19 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<double?>("Latitude")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("LogoUrl")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("Longitude")
                         .HasColumnType("REAL");
 
+                    b.Property<decimal>("MonthlyGoal")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Neighborhood")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PixKey")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ShopName")
@@ -218,6 +497,9 @@ namespace BarberShop.Infrastructure.Migrations
 
                     b.Property<string>("State")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("StoreEnabled")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("TotalReviews")
                         .HasColumnType("INTEGER");
@@ -239,6 +521,162 @@ namespace BarberShop.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("BarberProfiles");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberPromotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromotionId");
+
+                    b.HasIndex("BarberProfileId", "PromotionId")
+                        .IsUnique();
+
+                    b.ToTable("BarberPromotions");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberStaffMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId");
+
+                    b.HasIndex("UserId", "BarberProfileId");
+
+                    b.ToTable("BarberStaffMemberships");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("MonthlyPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId")
+                        .IsUnique();
+
+                    b.ToTable("BarberSubscriptions");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BookingUpsell", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("BookingUpsells");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.ClientProfile", b =>
@@ -307,13 +745,64 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Comments");
                 });
 
-            modelBuilder.Entity("BarberShop.Domain.Entities.DayOff", b =>
+            modelBuilder.Entity("BarberShop.Domain.Entities.Coupon", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("AvailabilityId")
+                    b.Property<string>("CodePrefix")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorTheme")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DiscountType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RulesText")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TargetBarberId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TotalLimit")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetBarberId");
+
+                    b.ToTable("Coupons");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.DayOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("BarberProfileId")
@@ -322,11 +811,17 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("Date")
+                    b.Property<DateTime>("DateFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateTo")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ProfessionalId")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Reason")
                         .HasColumnType("TEXT");
@@ -336,7 +831,7 @@ namespace BarberShop.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AvailabilityId");
+                    b.HasIndex("BarberProfileId", "ProfessionalId", "DateFrom", "DateTo");
 
                     b.ToTable("DaysOff");
                 });
@@ -446,6 +941,92 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ClientProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerEmail")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReferralBarberId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientProfileId");
+
+                    b.HasIndex("ReferralBarberId");
+
+                    b.ToTable("Orders");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.OrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("OrderItems");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -512,6 +1093,225 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("PostPhotos");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ListInCentralStore")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("Stock")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId");
+
+                    b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Professional", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("MonthlyGoal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("ProductCommissionPercent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("ServiceCommissionPercent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Professionals");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfessionalId");
+
+                    b.ToTable("ProfessionalPhotos");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalServiceCommission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("ServiceCommissionPercent")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("ProfessionalId", "ServiceId")
+                        .IsUnique();
+
+                    b.ToTable("ProfessionalServiceCommissions");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Promotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorGradient")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DiscountPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subtitle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Promotions");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -554,6 +1354,43 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Reviews");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.ScheduleBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarberProfileId", "ProfessionalId", "StartAt", "EndAt");
+
+                    b.ToTable("ScheduleBlocks");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Service", b =>
                 {
                     b.Property<Guid>("Id")
@@ -561,6 +1398,10 @@ namespace BarberShop.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")
@@ -593,6 +1434,54 @@ namespace BarberShop.Infrastructure.Migrations
                     b.HasIndex("BarberProfileId");
 
                     b.ToTable("Services");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.StoreInfo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BannerUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactEmail")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContactWhatsApp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InstagramUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("PromoActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PromoBannerText")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PromoLinkUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StoreName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StoreInfos");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.User", b =>
@@ -652,6 +1541,49 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.UserCoupon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CouponId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UniqueCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouponId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserCoupons");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Appointment", b =>
                 {
                     b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
@@ -666,17 +1598,51 @@ namespace BarberShop.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("BarberShop.Domain.Entities.Professional", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BarberShop.Domain.Entities.Service", "Service")
                         .WithMany("Appointments")
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BarberShop.Domain.Entities.UserCoupon", "UserCoupon")
+                        .WithOne("Appointment")
+                        .HasForeignKey("BarberShop.Domain.Entities.Appointment", "UserCouponId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("BarberProfile");
 
                     b.Navigation("ClientProfile");
 
+                    b.Navigation("Professional");
+
                     b.Navigation("Service");
+
+                    b.Navigation("UserCoupon");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AppointmentEvent", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AppointmentUpsellItem", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Appointment", "Appointment")
+                        .WithMany("UpsellItems")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Availability", b =>
@@ -688,6 +1654,36 @@ namespace BarberShop.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("BarberProfile");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.AvailabilityPeriod", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Availability", "Availability")
+                        .WithMany("Periods")
+                        .HasForeignKey("AvailabilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Availability");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberCommission", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany("Commissions")
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Order", "Order")
+                        .WithOne("Commission")
+                        .HasForeignKey("BarberShop.Domain.Entities.BarberCommission", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BarberProfile");
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.BarberPhoto", b =>
@@ -710,6 +1706,76 @@ namespace BarberShop.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberPromotion", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Promotion", "Promotion")
+                        .WithMany("BarberPromotions")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BarberProfile");
+
+                    b.Navigation("Promotion");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberStaffMembership", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", null)
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BarberSubscription", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithOne("Subscription")
+                        .HasForeignKey("BarberShop.Domain.Entities.BarberSubscription", "BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BarberProfile");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.BookingUpsell", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BarberShop.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BarberProfile");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.ClientProfile", b =>
@@ -742,15 +1808,23 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.Coupon", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "TargetBarber")
+                        .WithMany()
+                        .HasForeignKey("TargetBarberId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("TargetBarber");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.DayOff", b =>
                 {
-                    b.HasOne("BarberShop.Domain.Entities.Availability", "Availability")
-                        .WithMany("DaysOff")
-                        .HasForeignKey("AvailabilityId")
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", null)
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Availability");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Favorite", b =>
@@ -802,6 +1876,42 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.ClientProfile", "ClientProfile")
+                        .WithMany()
+                        .HasForeignKey("ClientProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "ReferralBarber")
+                        .WithMany()
+                        .HasForeignKey("ReferralBarberId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ClientProfile");
+
+                    b.Navigation("ReferralBarber");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.OrderItem", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Order", "Order")
+                        .WithMany("Items")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Product", "Product")
+                        .WithMany("OrderItems")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Post", b =>
                 {
                     b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
@@ -822,6 +1932,64 @@ namespace BarberShop.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BarberProfile");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Professional", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BarberProfile");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalPhoto", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Professional", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Professional");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalServiceCommission", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Professional", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Professional");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Review", b =>
@@ -851,6 +2019,15 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("ClientProfile");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.ScheduleBlock", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", null)
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Service", b =>
                 {
                     b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
@@ -862,14 +2039,35 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("BarberProfile");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.UserCoupon", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Coupon", "Coupon")
+                        .WithMany("UserCoupons")
+                        .HasForeignKey("CouponId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Coupon");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Appointment", b =>
                 {
                     b.Navigation("Review");
+
+                    b.Navigation("UpsellItems");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Availability", b =>
                 {
-                    b.Navigation("DaysOff");
+                    b.Navigation("Periods");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.BarberProfile", b =>
@@ -877,6 +2075,8 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("Appointments");
 
                     b.Navigation("Availabilities");
+
+                    b.Navigation("Commissions");
 
                     b.Navigation("Favorites");
 
@@ -887,6 +2087,8 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("Reviews");
 
                     b.Navigation("Services");
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.ClientProfile", b =>
@@ -898,6 +2100,18 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("Reviews");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.Coupon", b =>
+                {
+                    b.Navigation("UserCoupons");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>
+                {
+                    b.Navigation("Commission");
+
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Post", b =>
                 {
                     b.Navigation("Comments");
@@ -905,6 +2119,16 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("Likes");
 
                     b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Product", b =>
+                {
+                    b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.Promotion", b =>
+                {
+                    b.Navigation("BarberPromotions");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Service", b =>
@@ -919,6 +2143,11 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("ClientProfile");
 
                     b.Navigation("Notifications");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.UserCoupon", b =>
+                {
+                    b.Navigation("Appointment");
                 });
 #pragma warning restore 612, 618
         }

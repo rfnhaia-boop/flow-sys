@@ -5,6 +5,7 @@ public record AppointmentDto(
     Guid ClientProfileId,
     string ClientName,
     string? ClientPhone,
+    string? ClientPhotoUrl,
     Guid BarberProfileId,
     string BarberName,
     string ShopName,
@@ -12,6 +13,7 @@ public record AppointmentDto(
     string ServiceName,
     decimal ServicePrice,
     int ServiceDuration,
+    string? ServiceImageUrl,
     DateTime ScheduledAt,
     DateTime EndsAt,
     string Status,
@@ -19,15 +21,68 @@ public record AppointmentDto(
     string? CancellationReason,
     bool HasReview,
     bool IsPaid,
-    DateTime? PaidAt
+    DateTime? PaidAt,
+    Guid? UserCouponId = null,
+    decimal DiscountAmount = 0,
+    decimal FinalPrice = 0,
+    string? CouponCode = null,
+    decimal UpsellsTotal = 0,
+    List<AppointmentUpsellItemDto>? UpsellItems = null,
+    DateTime? StartedAt = null,
+    DateTime? CompletedAt = null,
+    Guid? ProfessionalId = null,
+    string? ProfessionalName = null,
+    decimal? ProfessionalCommissionPercentSnapshot = null,
+    decimal? ShopAmount = null,
+    decimal? ProfessionalAmount = null,
+    string? PaymentReceivedBy = null,
+    string? SettlementStatus = null,
+    DateTime? SettledAt = null,
+    DateTime? ArrivedAt = null,
+    DateTime? CalledAt = null,
+    // Entrega 3, Bloco 2.8 — derivado de ArrivedAt/CalledAt na hora de montar o DTO, nunca
+    // persistido: "AwaitingArrival" | "Waiting" | "Called" | null (não se aplica nesse Status).
+    string? OperationalStage = null
 );
+
+public record AppointmentUpsellItemDto(
+    Guid Id,
+    string ItemType,
+    string Name,
+    decimal OriginalPrice,
+    decimal DiscountPercent,
+    decimal FinalPrice,
+    Guid? ProductId = null,
+    int Quantity = 1,
+    bool IsPdvSale = false,
+    Guid? ServiceId = null
+);
+
+public record SellProductDto(Guid ProductId);
+
+public record SellServiceDto(Guid ServiceId);
+
+public record CompleteAppointmentDto(string PaymentReceivedBy);
 
 public record CreateAppointmentDto(
     Guid BarberProfileId,
     Guid ServiceId,
     DateTime ScheduledAt,
-    string? Notes
+    string? Notes,
+    List<Guid>? UpsellIds = null,
+    Guid? ProfessionalId = null,
+    Guid? UserCouponId = null
 );
+
+public record CreateWalkInAppointmentDto(
+    string ClientName,
+    string? ClientPhone,
+    Guid ServiceId,
+    string? Notes,
+    Guid? ProfessionalId = null
+);
+
+public record AssignProfessionalDto(Guid? ProfessionalId);
 
 public record RescheduleAppointmentDto(DateTime NewScheduledAt);
 

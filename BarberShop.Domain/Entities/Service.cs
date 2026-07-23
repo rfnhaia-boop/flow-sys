@@ -9,6 +9,7 @@ public class Service : BaseEntity
     public string? Description { get; private set; }
     public decimal Price { get; private set; }
     public int DurationMinutes { get; private set; }
+    public string Category { get; private set; } = "Corte";
     public string? ImageUrl { get; private set; }
 
     public BarberProfile BarberProfile { get; private set; } = null!;
@@ -16,7 +17,7 @@ public class Service : BaseEntity
 
     protected Service() { }
 
-    public static Service Create(Guid barberProfileId, string name, decimal price, int durationMinutes, string? description = null)
+    public static Service Create(Guid barberProfileId, string name, decimal price, int durationMinutes, string? description = null, string category = "Corte")
     {
         return new Service
         {
@@ -24,17 +25,19 @@ public class Service : BaseEntity
             Name = name,
             Price = price,
             DurationMinutes = durationMinutes,
-            Description = description
+            Description = description,
+            Category = category
         };
     }
 
-    public void Update(string name, decimal price, int durationMinutes, string? description, string? imageUrl)
+    public void Update(string name, decimal price, int durationMinutes, string? description, string? imageUrl, string? category = null)
     {
         Name = name;
         Price = price;
         DurationMinutes = durationMinutes;
         Description = description;
         if (imageUrl != null) ImageUrl = imageUrl;
+        if (category != null) Category = category;
         SetUpdated();
     }
 }

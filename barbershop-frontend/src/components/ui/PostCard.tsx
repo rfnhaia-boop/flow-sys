@@ -67,7 +67,7 @@ export function PostCard({ post }: Props) {
   const handleShare = async () => {
     const url = `${window.location.origin}/barbers/${post.barberProfileId}`;
     const shareData = {
-      title: `${post.shopName} no BarberShop`,
+      title: `${post.shopName} no Flow`,
       text: post.caption ? `${post.caption} — ${post.barberName}` : `Confira o trabalho de ${post.barberName}!`,
       url,
     };

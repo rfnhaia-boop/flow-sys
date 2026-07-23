@@ -1,11 +1,11 @@
 {
-  "name": "BarberShop",
-  "short_name": "BarberShop",
-  "description": "Sistema de Agendamento para Barbearias",
+  "name": "Flow",
+  "short_name": "Flow",
+  "description": "Plataforma de Agendamento Online — by NewFlow",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#f59e0b",
+  "background_color": "#0c0b09",
+  "theme_color": "#c9a35a",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -17,9 +17,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Buscar Barbeiros",
+      "name": "Buscar Profissionais",
       "url": "/",
-      "description": "Encontre barbeiros próximos"
+      "description": "Encontre profissionais próximos"
     },
     {
       "name": "Meus Agendamentos",

@@ -139,8 +139,12 @@ export function AppointmentsPage() {
                 </p>
               )}
 
+              {appt.status === 'Pending' && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">Aguardando confirmação da barbearia — o pagamento libera depois que ela aceitar.</p>
+              )}
+
               <div className="flex gap-2 mt-4 flex-wrap">
-                {(appt.status === 'Pending' || appt.status === 'Confirmed') && !appt.isPaid && (
+                {appt.status === 'Confirmed' && !appt.isPaid && (
                   <Button
                     size="sm"
                     onClick={() => navigate('/pagamento', {
@@ -168,7 +172,7 @@ export function AppointmentsPage() {
                   </>
                 )}
                 {appt.status === 'Completed' && !appt.hasReview && (
-                  <Button size="sm" onClick={() => setReviewModal(appt)}>
+                  <Button size="sm" onClick={() => { setReviewData({ rating: 5, comment: '' }); setReviewModal(appt); }}>
                     <Star size={14} /> Avaliar
                   </Button>
                 )}

@@ -12,3 +12,5 @@ public record AuthResponseDto(string AccessToken, string RefreshToken, UserDto U
 public record RefreshTokenDto(string RefreshToken);
 
 public record UserDto(Guid Id, string Name, string Email, string Phone, string? ProfilePhotoUrl, string UserType);
+
+public record GoogleLoginDto(string Credential);

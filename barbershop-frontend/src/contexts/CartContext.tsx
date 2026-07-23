@@ -5,6 +5,7 @@ export interface CartItem {
   name: string;
   price: number;
   imageUrl?: string;
+  stock?: number;
   quantity: number;
 }
 
@@ -26,7 +27,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = (item: Omit<CartItem, 'quantity'>) =>
     setItems(prev => {
       const exists = prev.find(i => i.id === item.id);
-      if (exists) return prev.map(i => i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i);
+      if (exists) return prev.map(i => i.id === item.id
+        ? { ...i, quantity: Math.min(i.quantity + 1, i.stock ?? Number.MAX_SAFE_INTEGER) }
+        : i);
       return [...prev, { ...item, quantity: 1 }];
     });
 
@@ -35,7 +38,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const update = (id: string, qty: number) =>
     setItems(prev => qty <= 0
       ? prev.filter(i => i.id !== id)
-      : prev.map(i => i.id === id ? { ...i, quantity: qty } : i));
+      : prev.map(i => i.id === id
+        ? { ...i, quantity: Math.min(qty, i.stock ?? Number.MAX_SAFE_INTEGER) }
+        : i));
 
   const clear = () => setItems([]);
 

@@ -13,7 +13,8 @@ using System.Text;
 namespace BarberShop.Application.Services;
 
 public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo, IConfiguration config,
-    IRepository<Availability> availabilityRepo, IRepository<Service> serviceRepo) : IAuthService
+    IRepository<Availability> availabilityRepo, IRepository<AvailabilityPeriod> availabilityPeriodRepo, IRepository<Service> serviceRepo,
+    IGoogleIdTokenValidator googleTokenValidator) : IAuthService
 {
     public async Task<AuthResponseDto> RegisterClientAsync(RegisterClientDto dto, CancellationToken ct = default)
     {
@@ -48,9 +49,14 @@ public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo,
         };
         foreach (var day in workDays)
         {
-            var avail = Availability.Create(profile.Id, day, TimeSpan.FromHours(8), TimeSpan.FromHours(18), 30);
+            var avail = Availability.Create(profile.Id, day, isWorking: true, slotIntervalMinutes: 30);
             await availabilityRepo.AddAsync(avail, ct);
+            await availabilityRepo.SaveChangesAsync(ct); // precisa do Id gerado antes de criar o período
+
+            var period = AvailabilityPeriod.Create(avail.Id, TimeSpan.FromHours(8), TimeSpan.FromHours(18));
+            await availabilityPeriodRepo.AddAsync(period, ct);
         }
+        await availabilityPeriodRepo.SaveChangesAsync(ct);
 
         // Serviço padrão
         var defaultService = Service.Create(profile.Id, "Corte de cabelo", 35m, 30, "Corte masculino");
@@ -67,6 +73,34 @@ public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo,
 
         if (!VerifyPassword(dto.Password, user.PasswordHash))
             throw new UnauthorizedAccessException("Credenciais inválidas.");
+
+        return await GenerateAuthResponse(user);
+    }
+
+    public async Task<AuthResponseDto> GoogleLoginAsync(string credential, CancellationToken ct = default)
+    {
+        var identity = await googleTokenValidator.ValidateAsync(credential, ct);
+
+        var user = await userRepo.GetByEmailAsync(identity.Email, ct);
+        if (user == null)
+        {
+            user = User.CreateClient(identity.Name, identity.Email, HashPassword(Guid.NewGuid().ToString()), "");
+            user.SetGoogleId(identity.Subject);
+            if (!string.IsNullOrEmpty(identity.Picture))
+                user.UpdateProfile(user.Name, user.Phone, identity.Picture);
+            await userRepo.AddAsync(user, ct);
+            await userRepo.SaveChangesAsync(ct);
+        }
+        else if (string.IsNullOrEmpty(user.GoogleId))
+        {
+            user.SetGoogleId(identity.Subject);
+            userRepo.Update(user);
+            await userRepo.SaveChangesAsync(ct);
+        }
+        else if (!string.Equals(user.GoogleId, identity.Subject, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("Esta conta Google não corresponde ao usuário cadastrado.");
+        }
 
         return await GenerateAuthResponse(user);
     }

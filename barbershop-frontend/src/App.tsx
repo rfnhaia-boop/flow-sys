@@ -14,21 +14,35 @@ import { AppointmentsPage } from './pages/client/AppointmentsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BarberBackground } from './components/BarberBackground';
-import { MeuConteudoPage } from './pages/barber/MeuConteudoPage';
+import { MinhaPaginaPage } from './pages/barber/MinhaPaginaPage';
 import { ConfiguracoesPage } from './pages/barber/ConfiguracoesPage';
 import { AgendaPage } from './pages/barber/AgendaPage';
 import { RelatoriosPage } from './pages/barber/RelatoriosPage';
+import { FinanceiroPage } from './pages/barber/FinanceiroPage';
 import { MeusClientesPage } from './pages/barber/MeusClientesPage';
+import { CuponsPage } from './pages/barber/CuponsPage';
+import { UpsellsPage } from './pages/barber/UpsellsPage';
+import { ProfissionaisPage } from './pages/barber/ProfissionaisPage';
+import { ProfessionalDetailPage } from './pages/barber/ProfessionalDetailPage';
+import { ConexoesPage } from './pages/barber/ConexoesPage';
+import { AdminProdutosPage } from './pages/barber/AdminProdutosPage';
+import { MinhaAreaPage } from './pages/professional/MinhaAreaPage';
+import { AtendimentoPage } from './pages/professional/AtendimentoPage';
+import { GanhosPage } from './pages/professional/GanhosPage';
 import { RankingPage } from './pages/RankingPage';
 import { MapaPage } from './pages/MapaPage';
 import { PagamentoPage } from './pages/PagamentoPage';
+import { BuscaPage } from './pages/BuscaPage';
+import { BarberStandalonePage } from './pages/BarberStandalonePage';
 import { LojaPage } from './pages/LojaPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminSolicitarPage } from './pages/admin/AdminSolicitarPage';
 import { AdminPanelPage } from './pages/admin/AdminPanelPage';
 import { LojaCheckoutPage } from './pages/LojaCheckoutPage';
 import { PlanosPage } from './pages/PlanosPage';
+import { RecepcaoPage } from './pages/barber/RecepcaoPage';
 import type { ReactNode } from 'react';
+import { homeForRole } from './utils/authNavigation';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,7 +51,7 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedRoute({ children, role }: { children: ReactNode; role?: string }) {
+function ProtectedRoute({ children, role }: { children: ReactNode; role?: string | string[] }) {
   const { user, isLoading } = useAuth();
   if (isLoading) return (
     <div className="min-h-screen flex items-center justify-center">
@@ -45,8 +59,27 @@ function ProtectedRoute({ children, role }: { children: ReactNode; role?: string
     </div>
   );
   if (!user) return <Navigate to="/login" replace />;
-  if (role && user.userType !== role) return <Navigate to="/" replace />;
+  const allowedRoles = Array.isArray(role) ? role : role ? [role] : null;
+  if (allowedRoles && !allowedRoles.includes(user.userType)) return <Navigate to={homeForRole(user.userType)} replace />;
   return <>{children}</>;
+}
+
+function GuestOnlyRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+  if (user) return <Navigate to={homeForRole(user.userType)} replace />;
+  return <>{children}</>;
+}
+
+function LandingRoute() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (user) return <Navigate to={homeForRole(user.userType)} replace />;
+  return <Layout><HomePage /></Layout>;
 }
 
 function Layout({ children }: { children: ReactNode }) {
@@ -63,10 +96,10 @@ function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<Layout><LoginPage /></Layout>} />
-        <Route path="/register" element={<Layout><RegisterPage /></Layout>} />
-        <Route path="/register/:type" element={<Layout><RegisterPage /></Layout>} />
-        <Route path="/" element={<Layout><HomePage /></Layout>} />
+        <Route path="/login" element={<GuestOnlyRoute><Layout><LoginPage /></Layout></GuestOnlyRoute>} />
+        <Route path="/register" element={<GuestOnlyRoute><Layout><RegisterPage /></Layout></GuestOnlyRoute>} />
+        <Route path="/register/:type" element={<GuestOnlyRoute><Layout><RegisterPage /></Layout></GuestOnlyRoute>} />
+        <Route path="/" element={<LandingRoute />} />
         <Route path="/barbers/:id" element={<Layout><BarberProfilePage /></Layout>} />
 
         {/* Cliente */}
@@ -76,19 +109,32 @@ function AppRoutes() {
         <Route path="/dashboard"     element={<ProtectedRoute role="Barber"><Layout><DashboardPage /></Layout></ProtectedRoute>} />
         <Route path="/agenda"        element={<ProtectedRoute role="Barber"><Layout><AgendaPage /></Layout></ProtectedRoute>} />
         <Route path="/configuracoes" element={<ProtectedRoute role="Barber"><Layout><ConfiguracoesPage /></Layout></ProtectedRoute>} />
-        <Route path="/meu-conteudo"  element={<ProtectedRoute role="Barber"><Layout><MeuConteudoPage /></Layout></ProtectedRoute>} />
+        <Route path="/minha-pagina"  element={<ProtectedRoute role="Barber"><Layout><MinhaPaginaPage /></Layout></ProtectedRoute>} />
         <Route path="/relatorios"    element={<ProtectedRoute role="Barber"><Layout><RelatoriosPage /></Layout></ProtectedRoute>} />
+        <Route path="/financeiro"    element={<ProtectedRoute role="Barber"><Layout><FinanceiroPage /></Layout></ProtectedRoute>} />
         <Route path="/meus-clientes" element={<ProtectedRoute role="Barber"><Layout><MeusClientesPage /></Layout></ProtectedRoute>} />
+        <Route path="/cupons"        element={<ProtectedRoute role="Barber"><Layout><CuponsPage /></Layout></ProtectedRoute>} />
+        <Route path="/produtos"      element={<ProtectedRoute role="Barber"><Layout><AdminProdutosPage /></Layout></ProtectedRoute>} />
+        <Route path="/ofertas"       element={<ProtectedRoute role="Barber"><Layout><UpsellsPage /></Layout></ProtectedRoute>} />
+        <Route path="/profissionais" element={<ProtectedRoute role="Barber"><Layout><ProfissionaisPage /></Layout></ProtectedRoute>} />
+        <Route path="/profissionais/:id" element={<ProtectedRoute role="Barber"><Layout><ProfessionalDetailPage /></Layout></ProtectedRoute>} />
+        <Route path="/minha-area" element={<ProtectedRoute role="Professional"><Layout><MinhaAreaPage /></Layout></ProtectedRoute>} />
+        <Route path="/atendimento/:appointmentId" element={<ProtectedRoute role="Professional"><AtendimentoPage /></ProtectedRoute>} />
+        <Route path="/meus-ganhos" element={<ProtectedRoute role="Professional"><Layout><GanhosPage /></Layout></ProtectedRoute>} />
+        <Route path="/conexoes"      element={<ProtectedRoute role="Barber"><Layout><ConexoesPage /></Layout></ProtectedRoute>} />
+        <Route path="/recepcao"      element={<ProtectedRoute role={['Barber', 'Receptionist']}><Layout><RecepcaoPage /></Layout></ProtectedRoute>} />
 
         {/* Comum autenticado */}
         <Route path="/profile" element={<ProtectedRoute><Layout><ProfilePage /></Layout></ProtectedRoute>} />
 
         {/* Público */}
+        <Route path="/busca"    element={<Layout><BuscaPage /></Layout>} />
+        <Route path="/b/:id"    element={<BarberStandalonePage />} />
         <Route path="/ranking"  element={<Layout><RankingPage /></Layout>} />
         <Route path="/mapa"     element={<Layout><MapaPage /></Layout>} />
         <Route path="/pagamento" element={<Layout><PagamentoPage /></Layout>} />
         <Route path="/loja"     element={<Layout><LojaPage /></Layout>} />
-        <Route path="/loja/checkout" element={<Layout><LojaCheckoutPage /></Layout>} />
+        <Route path="/loja/checkout" element={<ProtectedRoute role="Client"><Layout><LojaCheckoutPage /></Layout></ProtectedRoute>} />
         <Route path="/planos"   element={<Layout><PlanosPage /></Layout>} />
 
         {/* Admin */}

@@ -3,4 +3,5 @@
   <Project Path="BarberShop.Application/BarberShop.Application.csproj" />
   <Project Path="BarberShop.Domain/BarberShop.Domain.csproj" />
   <Project Path="BarberShop.Infrastructure/BarberShop.Infrastructure.csproj" />
+  <Project Path="BarberShop.Tests/BarberShop.Tests.csproj" />
 </Solution>

@@ -23,7 +23,7 @@ public interface IUserRepository : IRepository<Domain.Entities.User>
 
 public interface IBarberRepository : IRepository<Domain.Entities.BarberProfile>
 {
-    Task<IEnumerable<Domain.Entities.BarberProfile>> SearchAsync(string? query, decimal? minRating, int page, int pageSize, CancellationToken ct = default);
+    Task<IEnumerable<Domain.Entities.BarberProfile>> SearchAsync(string? query, decimal? minRating, int page, int pageSize, double? lat = null, double? lng = null, CancellationToken ct = default);
     Task<Domain.Entities.BarberProfile?> GetWithDetailsAsync(Guid id, CancellationToken ct = default);
     Task<Domain.Entities.BarberProfile?> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
 }
@@ -31,7 +31,18 @@ public interface IBarberRepository : IRepository<Domain.Entities.BarberProfile>
 public interface IAppointmentRepository : IRepository<Domain.Entities.Appointment>
 {
     Task<IEnumerable<Domain.Entities.Appointment>> GetByBarberAsync(Guid barberProfileId, DateTime date, CancellationToken ct = default);
+    Task<IEnumerable<Domain.Entities.Appointment>> GetByProfessionalAsync(Guid professionalId, DateTime date, CancellationToken ct = default);
+    Task<IEnumerable<Domain.Entities.Appointment>> GetPendingByBarberAsync(Guid barberProfileId, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetByClientAsync(Guid clientProfileId, CancellationToken ct = default);
-    Task<bool> HasConflictAsync(Guid barberProfileId, DateTime start, DateTime end, Guid? excludeId = null, CancellationToken ct = default);
+    // professionalId nulo verifica conflito só entre agendamentos sem profissional atribuído
+    // (mesma "raia" implícita) — reproduz o comportamento histórico para barbearias sem equipe cadastrada.
+    // Checagem por INTERVALO (ScheduledAt/EndsAt) — vale pra agendamento futuro ou em curso, mas
+    // não enxerga um atendimento que começou atrasado e já saiu da própria janela original
+    // (ver HasActiveAttendanceAsync).
+    Task<bool> HasScheduledConflictAsync(Guid barberProfileId, Guid? professionalId, DateTime start, DateTime end, Guid? excludeId = null, CancellationToken ct = default);
+    // Ocupação real "agora": profissional tem QUALQUER agendamento InProgress, independente de
+    // ScheduledAt/EndsAt. Só usar em operações que representam ocupação imediata (walk-in, iniciar
+    // atendimento, troca/reagendamento pra "agora") — nunca pra checar disponibilidade futura.
+    Task<bool> HasActiveAttendanceAsync(Guid barberProfileId, Guid professionalId, Guid? excludeId = null, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetPendingRemindersAsync(CancellationToken ct = default);
 }

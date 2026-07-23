@@ -1,12 +1,16 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { api } from '../../api/client';
-import { usersApi } from '../../api/services';
+import { usersApi, availabilityApi } from '../../api/services';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
+import { WeeklyAvailabilityEditor } from '../../components/availability/WeeklyAvailabilityEditor';
+import { SchedulingExceptionsPanel } from '../../components/availability/SchedulingExceptionsPanel';
 import { MapPin, Clock, Check, Save, CreditCard, QrCode, Banknote, Camera, ImagePlus, Trash2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import type { SetAvailabilityDay } from '../../types';
 
 // ─── tipos ───────────────────────────────────────────────────────────────────
 interface EnderecoForm {
@@ -19,32 +23,6 @@ interface EnderecoForm {
   specialties: string;
 }
 
-interface DayConfig {
-  dayOfWeek: string;
-  label: string;
-  isWorking: boolean;
-  startTime: string;
-  endTime: string;
-  slotIntervalMinutes: number;
-}
-
-const DAYS: { key: string; label: string }[] = [
-  { key: 'Monday',    label: 'Segunda-feira' },
-  { key: 'Tuesday',  label: 'Terça-feira'   },
-  { key: 'Wednesday',label: 'Quarta-feira'  },
-  { key: 'Thursday', label: 'Quinta-feira'  },
-  { key: 'Friday',   label: 'Sexta-feira'   },
-  { key: 'Saturday', label: 'Sábado'        },
-  { key: 'Sunday',   label: 'Domingo'       },
-];
-
-const defaultDay = (key: string, label: string): DayConfig => ({
-  dayOfWeek: key, label,
-  isWorking: key !== 'Sunday',
-  startTime: '08:00', endTime: '18:00',
-  slotIntervalMinutes: 30,
-});
-
 // ─── componente ──────────────────────────────────────────────────────────────
 export function ConfiguracoesPage() {
   const qc = useQueryClient();
@@ -52,7 +30,6 @@ export function ConfiguracoesPage() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'endereco' | 'horarios' | 'pagamentos' | 'fotos'>('endereco');
-  const [schedule, setSchedule] = useState<DayConfig[]>(DAYS.map(d => defaultDay(d.key, d.label)));
   const [payment, setPayment] = useState({ acceptsPix: true, acceptsCard: true, acceptsCash: true, pixKey: '' });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
@@ -63,10 +40,10 @@ export function ConfiguracoesPage() {
     queryFn: () => api.get('/barbers/me').then(r => r.data),
   });
 
-  // Carrega disponibilidade atual
-  const { data: availData } = useQuery({
+  // Carrega disponibilidade atual (Entrega 3 — formato de múltiplos períodos por dia)
+  const { data: availData, isLoading: loadingAvail, isError: availError } = useQuery({
     queryKey: ['my-availability'],
-    queryFn: () => api.get('/availability').then(r => r.data).catch(() => []),
+    queryFn: availabilityApi.getGeneral,
     enabled: tab === 'horarios',
   });
 
@@ -93,23 +70,6 @@ export function ConfiguracoesPage() {
     }
   }, [profile, reset]);
 
-  // Preenche horários com os dados da API
-  useEffect(() => {
-    if (availData && availData.length > 0) {
-      setSchedule(DAYS.map(d => {
-        const found = availData.find((a: any) => a.dayOfWeek === d.key);
-        if (found) return {
-          dayOfWeek: d.key, label: d.label,
-          isWorking: found.isWorking,
-          startTime: found.startTime,
-          endTime: found.endTime,
-          slotIntervalMinutes: found.slotIntervalMinutes,
-        };
-        return defaultDay(d.key, d.label);
-      }));
-    }
-  }, [availData]);
-
   // Salvar endereço/perfil
   const saveEndereco = useMutation({
     mutationFn: (data: EnderecoForm) => api.put('/barbers/profile', {
@@ -129,15 +89,9 @@ export function ConfiguracoesPage() {
 
   // Salvar disponibilidade
   const saveHorarios = useMutation({
-    mutationFn: () => api.put('/availability', schedule.map(d => ({
-      dayOfWeek:           d.dayOfWeek,
-      startTime:           d.startTime,
-      endTime:             d.endTime,
-      slotIntervalMinutes: d.slotIntervalMinutes,
-      isWorking:           d.isWorking,
-    }))),
+    mutationFn: (days: SetAvailabilityDay[]) => availabilityApi.setGeneral(days),
     onSuccess: () => { toast.success('Horários salvos!'); qc.invalidateQueries({ queryKey: ['my-availability'] }); },
-    onError:   () => toast.error('Erro ao salvar horários.'),
+    onError:   (err: any) => toast.error(err?.response?.data?.message ?? err?.response?.data ?? 'Erro ao salvar horários.'),
   });
 
   // Salvar formas de pagamento
@@ -160,9 +114,6 @@ export function ConfiguracoesPage() {
     onSuccess: () => { toast.success('Formas de pagamento salvas!'); qc.invalidateQueries({ queryKey: ['barber-profile-me'] }); },
     onError:   () => toast.error('Erro ao salvar pagamentos.'),
   });
-
-  const updateDay = (key: string, field: keyof DayConfig, value: any) =>
-    setSchedule(prev => prev.map(d => d.dayOfWeek === key ? { ...d, [field]: value } : d));
 
   const handleProfilePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -198,288 +149,276 @@ export function ConfiguracoesPage() {
 
   if (isLoading) return (
     <div className="min-h-screen flex items-center justify-center">
-      <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      <div className="w-8 h-8 border-4 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
     </div>
   );
 
   return (
-    <div className="min-h-screen">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white mb-6">Configurações</h1>
+    <div className="min-h-screen relative overflow-hidden py-8 px-4 sm:px-6 font-sans">
+      {/* Dark overlay to ensure contrast over global background */}
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] -z-10" />
+
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase mb-6 font-sans">
+          Configurações
+        </h1>
 
         {/* Tabs */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-1.5 flex gap-1 mb-6 w-fit">
-          <TabBtn active={tab === 'endereco'}   onClick={() => setTab('endereco')}   icon={<MapPin      size={16}/>} label="Endereço & Perfil" />
-          <TabBtn active={tab === 'horarios'}   onClick={() => setTab('horarios')}   icon={<Clock       size={16}/>} label="Horários" />
-          <TabBtn active={tab === 'pagamentos'} onClick={() => setTab('pagamentos')} icon={<CreditCard  size={16}/>} label="Pagamentos" />
-          <TabBtn active={tab === 'fotos'}      onClick={() => setTab('fotos')}      icon={<Camera      size={16}/>} label="Fotos" />
+        <div className="bg-zinc-950/70 backdrop-blur-xl rounded-2xl border border-zinc-900 p-1.5 flex gap-1.5 mb-6 w-fit overflow-x-auto max-w-full shadow-2xl">
+          <TabBtn active={tab === 'endereco'}   onClick={() => setTab('endereco')}   icon={<MapPin      size={15}/>} label="Endereço & Perfil" />
+          <TabBtn active={tab === 'horarios'}   onClick={() => setTab('horarios')}   icon={<Clock       size={15}/>} label="Horários" />
+          <TabBtn active={tab === 'pagamentos'} onClick={() => setTab('pagamentos')} icon={<CreditCard  size={15}/>} label="Pagamentos" />
+          <TabBtn active={tab === 'fotos'}      onClick={() => setTab('fotos')}      icon={<Camera      size={15}/>} label="Fotos" />
         </div>
 
-        {/* ── ABA ENDEREÇO ── */}
-        {tab === 'endereco' && (
-          <form onSubmit={handleSubmit(d => saveEndereco.mutate(d))}>
-            <Section title="Contato">
-              <Field label="WhatsApp *" placeholder="(11) 99999-9999" {...register('whatsApp')} />
-            </Section>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.25 }}
+          >
+            {/* ── ABA ENDEREÇO ── */}
+            {tab === 'endereco' && (
+              <form onSubmit={handleSubmit(d => saveEndereco.mutate(d))} className="space-y-4">
+                <Section title="Contato">
+                  <Field label="WhatsApp *" placeholder="(11) 99999-9999" {...register('whatsApp')} />
+                </Section>
 
-            <Section title="Localização">
-              <Field label="Endereço" placeholder="Rua das Flores, 123" {...register('address')} />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Bairro" placeholder="Centro" {...register('neighborhood')} />
-                <Field label="Cidade" placeholder="São Paulo" {...register('city')} />
-              </div>
-              <Field label="Estado" placeholder="SP" {...register('state')} />
-            </Section>
+                <Section title="Localização">
+                  <Field label="Endereço" placeholder="Rua das Flores, 123" {...register('address')} />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Field label="Bairro" placeholder="Centro" {...register('neighborhood')} />
+                    <Field label="Cidade" placeholder="São Paulo" {...register('city')} />
+                  </div>
+                  <Field label="Estado" placeholder="SP" {...register('state')} />
+                </Section>
 
-            <Section title="Sobre a barbearia">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Descrição</label>
-                <textarea
-                  {...register('description')}
-                  rows={3}
-                  placeholder="Fale sobre sua barbearia, diferenciais, experiência..."
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none text-sm"
-                />
-              </div>
-              <Field label="Especialidades" placeholder="Degradê, barba, coloração..." {...register('specialties')} />
-            </Section>
+                <Section title="Sobre a barbearia">
+                  <div>
+                    <label className="block text-[10px] font-black text-zinc-500 mb-1.5 uppercase tracking-widest font-sans">Descrição</label>
+                    <textarea
+                      {...register('description')}
+                      rows={3}
+                      placeholder="Fale sobre sua barbearia, diferenciais, experiência..."
+                      className="w-full px-4 py-3.5 rounded-xl border border-zinc-900 bg-zinc-950/60 text-white placeholder-zinc-700 outline-none resize-none text-sm transition-all focus:border-[var(--gold)] focus:bg-zinc-900/40 focus:ring-4 focus:ring-[#4D9EFF]/10 font-sans"
+                    />
+                  </div>
+                  <Field label="Especialidades" placeholder="Degradê, barba, coloração..." {...register('specialties')} />
+                </Section>
 
-            <Button type="submit" loading={isSubmitting || saveEndereco.isPending} size="lg" className="w-full mt-2">
-              <Save size={16} /> Salvar informações
-            </Button>
-          </form>
-        )}
-
-        {/* ── ABA HORÁRIOS ── */}
-        {tab === 'horarios' && (
-          <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
-              Configure os dias e horários em que você atende. Os clientes só verão slots nos dias marcados como <strong>aberto</strong>.
-            </p>
-
-            <div className="space-y-3 mb-6">
-              {schedule.map(day => (
-                <div key={day.dayOfWeek}
-                  className={`bg-white dark:bg-gray-800 rounded-2xl border transition-colors p-4 ${day.isWorking ? 'border-amber-200 dark:border-amber-800' : 'border-gray-100 dark:border-gray-700 opacity-60'}`}
+                <motion.button
+                  whileHover={{ scale: 1.015 }}
+                  whileTap={{ scale: 0.985 }}
+                  type="submit"
+                  disabled={isSubmitting || saveEndereco.isPending}
+                  className="w-full py-4 rounded-xl text-xs font-black uppercase tracking-widest text-black flex items-center justify-center gap-2 cursor-pointer shadow-lg hover:shadow-[var(--gold)]/10 transition-all border-none"
+                  style={{
+                    background: 'linear-gradient(135deg, var(--gold), var(--gold-deep))',
+                    boxShadow: '0 10px 25px -5px rgba(77, 158, 255, 0.25)'
+                  }}
                 >
-                  {/* Linha do dia */}
-                  <div className="flex items-center justify-between gap-4 flex-wrap">
-                    <div className="flex items-center gap-3">
-                      {/* Toggle aberto/fechado */}
-                      <button
-                        type="button"
-                        onClick={() => updateDay(day.dayOfWeek, 'isWorking', !day.isWorking)}
-                        className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${day.isWorking ? 'bg-amber-500' : 'bg-gray-300 dark:bg-gray-600'}`}
-                      >
-                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${day.isWorking ? 'translate-x-5' : 'translate-x-0'}`} />
-                      </button>
-                      <span className="font-semibold text-gray-900 dark:text-white w-36">{day.label}</span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${day.isWorking ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'}`}>
-                        {day.isWorking ? 'Aberto' : 'Fechado'}
-                      </span>
-                    </div>
-
-                    {day.isWorking && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs text-gray-500 dark:text-gray-400">Das</label>
-                          <input
-                            type="time"
-                            value={day.startTime}
-                            onChange={e => updateDay(day.dayOfWeek, 'startTime', e.target.value)}
-                            className="px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          />
-                          <label className="text-xs text-gray-500 dark:text-gray-400">às</label>
-                          <input
-                            type="time"
-                            value={day.endTime}
-                            onChange={e => updateDay(day.dayOfWeek, 'endTime', e.target.value)}
-                            className="px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          />
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs text-gray-500 dark:text-gray-400">Intervalo</label>
-                          <select
-                            value={day.slotIntervalMinutes}
-                            onChange={e => updateDay(day.dayOfWeek, 'slotIntervalMinutes', Number(e.target.value))}
-                            className="px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          >
-                            <option value={15}>15 min</option>
-                            <option value={20}>20 min</option>
-                            <option value={30}>30 min</option>
-                            <option value={45}>45 min</option>
-                            <option value={60}>60 min</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Ação rápida: copiar horário para todos os dias */}
-            <div className="bg-amber-50 dark:bg-amber-900/20 rounded-2xl p-4 mb-6 flex items-center justify-between gap-3 flex-wrap">
-              <div>
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Ação rápida</p>
-                <p className="text-xs text-amber-600 dark:text-amber-400">Copiar horário da Segunda para todos os dias abertos</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const seg = schedule.find(d => d.dayOfWeek === 'Monday');
-                  if (!seg) return;
-                  setSchedule(prev => prev.map(d =>
-                    d.isWorking ? { ...d, startTime: seg.startTime, endTime: seg.endTime, slotIntervalMinutes: seg.slotIntervalMinutes } : d
-                  ));
-                  toast.success('Horário copiado!');
-                }}
-                className="text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-4 py-2 rounded-xl hover:bg-amber-200 dark:hover:bg-amber-900/60 transition-colors flex items-center gap-1"
-              >
-                <Check size={14} /> Copiar para todos
-              </button>
-            </div>
-
-            <Button onClick={() => saveHorarios.mutate()} loading={saveHorarios.isPending} size="lg" className="w-full">
-              <Save size={16} /> Salvar horários
-            </Button>
-          </div>
-        )}
-
-        {/* ── ABA PAGAMENTOS ── */}
-        {tab === 'pagamentos' && (
-          <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
-              Defina quais formas de pagamento você aceita. Os clientes verão essas opções ao pagar.
-            </p>
-
-            <Section title="Métodos aceitos">
-              {[
-                { key: 'acceptsPix',  label: 'Pix',              sub: 'Aprovação imediata, 24h por dia', icon: <QrCode    size={20} className="text-green-600" />, bg: 'bg-green-50 dark:bg-green-900/20' },
-                { key: 'acceptsCard', label: 'Cartão de crédito/débito', sub: 'Visa, Mastercard, Elo',  icon: <CreditCard size={20} className="text-blue-600" />,  bg: 'bg-blue-50 dark:bg-blue-900/20'  },
-                { key: 'acceptsCash', label: 'Dinheiro',          sub: 'Pagamento presencial',           icon: <Banknote  size={20} className="text-amber-600" />, bg: 'bg-amber-50 dark:bg-amber-900/20' },
-              ].map(m => (
-                <div key={m.key}
-                  onClick={() => setPayment(p => ({ ...p, [m.key]: !p[m.key as keyof typeof p] }))}
-                  className={`flex items-center gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                    payment[m.key as keyof typeof payment]
-                      ? 'border-amber-400 dark:border-amber-600 bg-amber-50/50 dark:bg-amber-900/10'
-                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
-                  }`}
-                >
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${m.bg}`}>
-                    {m.icon}
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-900 dark:text-white text-sm">{m.label}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{m.sub}</p>
-                  </div>
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                    payment[m.key as keyof typeof payment]
-                      ? 'border-amber-500 bg-amber-500'
-                      : 'border-gray-300 dark:border-gray-600'
-                  }`}>
-                    {payment[m.key as keyof typeof payment] && <Check size={12} className="text-white" />}
-                  </div>
-                </div>
-              ))}
-            </Section>
-
-            {payment.acceptsPix && (
-              <Section title="Chave Pix">
-                <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2">
-                  Informe sua chave Pix para que o QR Code gerado para os clientes use sua chave real.
-                </p>
-                <Field
-                  label="Chave Pix (CPF, e-mail, telefone ou chave aleatória)"
-                  placeholder="Ex: 11999999999 ou seu@email.com"
-                  value={payment.pixKey}
-                  onChange={e => setPayment(p => ({ ...p, pixKey: e.target.value }))}
-                />
-              </Section>
+                  <Save size={15} /> 
+                  <span>{isSubmitting || saveEndereco.isPending ? 'Salvando...' : 'Salvar informações'}</span>
+                </motion.button>
+              </form>
             )}
 
-            {!payment.acceptsPix && !payment.acceptsCard && !payment.acceptsCash && (
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 mb-4">
-                <p className="text-sm text-red-700 dark:text-red-400 font-medium">
-                  ⚠️ Ative pelo menos uma forma de pagamento.
-                </p>
-              </div>
-            )}
+            {/* ── ABA HORÁRIOS ── */}
+            {tab === 'horarios' && (
+              <div className="space-y-4">
+                <div className="rounded-[28px] bg-zinc-950/60 border border-zinc-900 p-5 backdrop-blur-xl shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 left-[20%] right-[20%] h-[1px]" style={{
+                    background: 'linear-gradient(90deg, transparent, rgba(77, 158, 255, 0.15), transparent)',
+                  }} />
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed font-sans">
+                    Configure os dias e horários em que você atende — com quantos períodos precisar (ex: manhã e tarde, com o almoço no meio). Os clientes só verão slots nos dias marcados como <strong style={{ color: 'var(--gold)' }}>aberto</strong>.
+                  </p>
+                </div>
 
-            <Button
-              onClick={() => savePagamentos.mutate()}
-              loading={savePagamentos.isPending}
-              disabled={!payment.acceptsPix && !payment.acceptsCard && !payment.acceptsCash}
-              size="lg"
-              className="w-full mt-2"
-            >
-              <Save size={16} /> Salvar formas de pagamento
-            </Button>
-          </div>
-        )}
-
-        {/* ── ABA FOTOS ── */}
-        {tab === 'fotos' && (
-          <div className="space-y-5">
-            {/* Foto de perfil */}
-            <Section title="Foto de perfil">
-              <div className="flex items-center gap-5">
-                {user?.profilePhotoUrl ? (
-                  <img src={user.profilePhotoUrl} alt="" className="w-20 h-20 rounded-2xl object-cover ring-2 ring-amber-400 flex-shrink-0" />
-                ) : (
-                  <div className="w-20 h-20 rounded-2xl bg-amber-400 flex items-center justify-center text-white text-3xl font-bold flex-shrink-0">
-                    {user?.name?.[0]?.toUpperCase()}
+                {availError && (
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-[24px] p-5">
+                    <p className="text-xs sm:text-sm text-red-400 font-bold font-sans">Não foi possível carregar seus horários. Recarregue a página e tente de novo.</p>
                   </div>
                 )}
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
-                    Sua foto aparece no perfil público, no ranking e na busca de barbeiros.
-                  </p>
-                  <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleProfilePhoto} />
-                  <Button size="sm" loading={uploadingPhoto} onClick={() => photoInputRef.current?.click()}>
-                    <Camera size={14} /> {user?.profilePhotoUrl ? 'Trocar foto' : 'Adicionar foto'}
-                  </Button>
+
+                {!availError && (
+                  <WeeklyAvailabilityEditor
+                    mode="general"
+                    days={availData}
+                    isLoading={loadingAvail}
+                    saving={saveHorarios.isPending}
+                    onSave={days => saveHorarios.mutate(days)}
+                  />
+                )}
+
+                <div className="mt-6 pt-2">
+                  <SchedulingExceptionsPanel mode="general" />
                 </div>
               </div>
-            </Section>
+            )}
 
-            {/* Galeria */}
-            <Section title="Galeria de fotos">
-              <p className="text-xs text-gray-500 dark:text-gray-400 -mt-2">
-                Fotos do seu trabalho aparecem no seu perfil público para atrair clientes.
-              </p>
-              <div className="grid grid-cols-3 gap-3">
-                {(profile?.photos ?? []).map((p: any) => (
-                  <div key={p.id} className="relative group aspect-square">
-                    <img src={p.url} alt="" className="w-full h-full object-cover rounded-xl" />
+            {/* ── ABA PAGAMENTOS ── */}
+            {tab === 'pagamentos' && (
+              <div className="space-y-4">
+                <div className="rounded-[28px] bg-zinc-950/60 border border-zinc-900 p-5 backdrop-blur-xl shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 left-[20%] right-[20%] h-[1px]" style={{
+                    background: 'linear-gradient(90deg, transparent, rgba(77, 158, 255, 0.15), transparent)',
+                  }} />
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed font-sans">
+                    Defina quais formas de pagamento você aceita. Os clientes verão essas opções ao pagar.
+                  </p>
+                </div>
+
+                <Section title="Métodos aceitos">
+                  {[
+                    { key: 'acceptsPix',  label: 'Pix',              sub: 'Aprovação imediata, 24h por dia', icon: <QrCode    size={20} className="text-green-450" />, bg: 'bg-green-500/10 border border-green-500/20' },
+                    { key: 'acceptsCard', label: 'Cartão de crédito/débito', sub: 'Visa, Mastercard, Elo',  icon: <CreditCard size={20} className="text-blue-450" />,  bg: 'bg-blue-500/10 border border-blue-500/20'  },
+                    { key: 'acceptsCash', label: 'Dinheiro',          sub: 'Pagamento presencial',           icon: <Banknote  size={20} style={{ color: 'var(--gold)' }} />, bg: 'bg-[#4D9EFF]/10 border border-[#4D9EFF]/20' },
+                  ].map(m => {
+                    const isSelected = payment[m.key as keyof typeof payment];
+                    return (
+                      <div key={m.key}
+                        onClick={() => setPayment(p => ({ ...p, [m.key]: !p[m.key as keyof typeof p] }))}
+                        className={`flex items-center gap-4.5 p-4 sm:p-5 rounded-[24px] border-2 cursor-pointer transition-all duration-300 ${
+                          isSelected
+                            ? 'bg-[var(--gold-soft)] shadow-lg'
+                            : 'border-zinc-900 hover:border-zinc-800 bg-transparent'
+                        }`}
+                        style={{
+                          borderColor: isSelected ? 'var(--gold)' : undefined,
+                          boxShadow: isSelected ? `0 8px 25px -5px rgba(77, 158, 255, 0.15)` : 'none'
+                        }}
+                      >
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${m.bg}`}>
+                          {m.icon}
+                        </div>
+                        <div className="flex-1 min-w-0 font-sans">
+                          <p className="font-black text-white text-xs sm:text-sm uppercase tracking-wider">{m.label}</p>
+                          <p className="text-[10px] sm:text-xs text-zinc-550 mt-0.5">{m.sub}</p>
+                        </div>
+                        <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors"
+                          style={{
+                            borderColor: isSelected ? 'var(--gold)' : 'var(--line)',
+                            backgroundColor: isSelected ? 'var(--gold)' : 'transparent'
+                          }}
+                        >
+                          {isSelected && <Check size={11} className="text-black stroke-[3]" />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </Section>
+
+                {payment.acceptsPix && (
+                  <Section title="Chave Pix">
+                    <p className="text-[10px] text-zinc-550 -mt-2 leading-relaxed">
+                      Informe sua chave Pix para que o QR Code gerado para os clientes use sua chave real.
+                    </p>
+                    <Field
+                      label="Chave Pix (CPF, e-mail, telefone ou chave aleatória)"
+                      placeholder="Ex: 11999999999 ou seu@email.com"
+                      value={payment.pixKey}
+                      onChange={e => setPayment(p => ({ ...p, pixKey: e.target.value }))}
+                    />
+                  </Section>
+                )}
+
+                {!payment.acceptsPix && !payment.acceptsCard && !payment.acceptsCash && (
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-[24px] p-5">
+                    <p className="text-xs sm:text-sm text-red-400 font-bold font-sans">
+                      ⚠️ Ative pelo menos uma forma de pagamento.
+                    </p>
+                  </div>
+                )}
+
+                <motion.button
+                  whileHover={{ scale: 1.015 }}
+                  whileTap={{ scale: 0.985 }}
+                  onClick={() => savePagamentos.mutate()}
+                  disabled={savePagamentos.isPending || (!payment.acceptsPix && !payment.acceptsCard && !payment.acceptsCash)}
+                  className="w-full py-4 rounded-xl text-xs font-black uppercase tracking-widest text-black flex items-center justify-center gap-2 cursor-pointer shadow-lg hover:shadow-[var(--gold)]/10 transition-all border-none disabled:opacity-40"
+                  style={{
+                    background: 'linear-gradient(135deg, var(--gold), var(--gold-deep))',
+                    boxShadow: '0 10px 25px -5px rgba(77, 158, 255, 0.25)'
+                  }}
+                >
+                  <Save size={15} /> 
+                  <span>{savePagamentos.isPending ? 'Salvando...' : 'Salvar formas de pagamento'}</span>
+                </motion.button>
+              </div>
+            )}
+
+            {/* ── ABA FOTOS ── */}
+            {tab === 'fotos' && (
+              <div className="space-y-4">
+                {/* Foto de perfil */}
+                <Section title="Foto de perfil">
+                  <div className="flex items-center gap-5 flex-wrap">
+                    {user?.profilePhotoUrl ? (
+                      <img src={user.profilePhotoUrl} alt="" className="w-20 h-20 rounded-[20px] object-cover border-2 flex-shrink-0 shadow-lg" style={{ borderColor: 'var(--gold-line)' }} />
+                    ) : (
+                      <div className="w-20 h-20 rounded-[20px] flex items-center justify-center text-white text-3xl font-black flex-shrink-0 shadow-lg"
+                        style={{ background: 'linear-gradient(135deg, var(--gold), var(--gold-deep))', color: '#080808' }}>
+                        {user?.name?.[0]?.toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-[200px]">
+                      <p className="text-[11px] leading-relaxed text-zinc-400 mb-3 font-sans">
+                        Sua foto aparece no perfil público, no ranking e na busca de barbeiros.
+                      </p>
+                      <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handleProfilePhoto} />
+                      <button
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={uploadingPhoto}
+                        className="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider bg-zinc-900 border border-zinc-800 hover:bg-zinc-850 text-white transition-all flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+                      >
+                        <Camera size={13} style={{ color: 'var(--gold)' }} />
+                        <span>{user?.profilePhotoUrl ? 'Trocar foto' : 'Adicionar foto'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </Section>
+
+                {/* Galeria */}
+                <Section title="Galeria de fotos">
+                  <p className="text-[11px] leading-relaxed text-zinc-400 -mt-2">
+                    Fotos do seu trabalho aparecem no seu perfil público para atrair clientes.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3.5 pt-2">
+                    {(profile?.photos ?? []).map((p: any) => (
+                      <div key={p.id} className="relative group aspect-square rounded-2xl overflow-hidden border border-zinc-900 shadow-md">
+                        <img src={p.url} alt="" className="w-full h-full object-cover" />
+                        <button
+                          onClick={() => handleDeletePhoto(p.id)}
+                          className="absolute top-2 right-2 w-7 h-7 bg-red-650 hover:bg-red-600 text-white rounded-full items-center justify-center hidden group-hover:flex transition-all shadow-xl border-none cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
                     <button
-                      onClick={() => handleDeletePhoto(p.id)}
-                      className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full items-center justify-center hidden group-hover:flex transition-all"
+                      onClick={() => galleryInputRef.current?.click()}
+                      disabled={uploadingGallery}
+                      className="aspect-square border-2 border-dashed border-zinc-850 rounded-2xl flex flex-col items-center justify-center gap-2 text-zinc-550 hover:border-[var(--gold)] hover:text-white transition-colors bg-zinc-900/10 cursor-pointer"
                     >
-                      <Trash2 size={12} />
+                      {uploadingGallery ? (
+                        <div className="w-5 h-5 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          <ImagePlus size={20} style={{ color: 'var(--gold)' }} />
+                          <span className="text-[9px] font-black uppercase tracking-wider">Adicionar</span>
+                        </>
+                      )}
                     </button>
                   </div>
-                ))}
-                <button
-                  onClick={() => galleryInputRef.current?.click()}
-                  disabled={uploadingGallery}
-                  className="aspect-square border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl flex flex-col items-center justify-center gap-2 text-gray-400 hover:border-amber-400 hover:text-amber-500 transition-colors"
-                >
-                  {uploadingGallery ? (
-                    <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <ImagePlus size={20} />
-                      <span className="text-xs">Adicionar</span>
-                    </>
-                  )}
-                </button>
+                  <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={handleGalleryPhoto} />
+                </Section>
               </div>
-              <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={handleGalleryPhoto} />
-            </Section>
-          </div>
-        )}
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -488,20 +427,38 @@ export function ConfiguracoesPage() {
 // ─── sub-componentes ─────────────────────────────────────────────────────────
 function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
   return (
-    <button onClick={onClick} className={`px-5 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2 ${active ? 'bg-amber-500 text-white shadow-md' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}>
-      {icon}{label}
+    <button
+      onClick={onClick}
+      className={`px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all flex items-center gap-2 relative z-10 border-none bg-transparent ${active ? 'text-black font-black' : 'text-zinc-400 hover:text-white'}`}
+      style={{
+        color: active ? 'var(--bg)' : undefined
+      }}
+    >
+      {active && (
+        <motion.div
+          layoutId="settingsTab"
+          className="absolute inset-0 rounded-xl -z-10"
+          style={{
+            backgroundColor: 'var(--gold)',
+            boxShadow: '0 4px 15px rgba(77, 158, 255, 0.25)'
+          }}
+          transition={{ type: 'spring', damping: 22, stiffness: 220 }}
+        />
+      )}
+      {icon}
+      <span>{label}</span>
     </button>
   );
 }
 
 function Field({ label, placeholder, ...rest }: { label: string; placeholder?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{label}</label>
+    <div className="font-sans">
+      <label className="block text-[10px] font-black text-zinc-550 mb-1.5 uppercase tracking-widest font-sans">{label}</label>
       <input
         placeholder={placeholder}
         {...rest}
-        className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+        className="w-full px-4 py-3.5 rounded-xl border border-zinc-900 bg-zinc-950/60 text-white placeholder-zinc-700 outline-none transition-all duration-300 focus:border-[var(--gold)] focus:bg-zinc-900/40 focus:ring-4 focus:ring-[#4D9EFF]/10 text-sm font-sans"
       />
     </div>
   );
@@ -509,8 +466,11 @@ function Field({ label, placeholder, ...rest }: { label: string; placeholder?: s
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 mb-4 space-y-4">
-      <h2 className="font-bold text-gray-900 dark:text-white text-base">{title}</h2>
+    <div className="rounded-[28px] bg-zinc-950/60 border border-zinc-900 backdrop-blur-xl p-5 sm:p-6 mb-4 space-y-4 shadow-xl relative overflow-hidden font-sans hover:border-zinc-850 transition-colors duration-300">
+      <div className="absolute top-0 left-[20%] right-[20%] h-[1px]" style={{
+        background: 'linear-gradient(90deg, transparent, rgba(77, 158, 255, 0.15), transparent)',
+      }} />
+      <h2 className="font-black text-white text-xs sm:text-sm uppercase tracking-wider font-sans">{title}</h2>
       {children}
     </div>
   );

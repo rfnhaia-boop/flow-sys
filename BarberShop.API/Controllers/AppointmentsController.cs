@@ -1,5 +1,6 @@
 using BarberShop.Application.DTOs;
 using BarberShop.Application.Interfaces;
+using BarberShop.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -21,6 +22,14 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
+    [HttpPost("walkin")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> CreateWalkIn([FromBody] CreateWalkInAppointmentDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.CreateWalkInAsync(UserId, dto, ct);
+        return Ok(result);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<AppointmentDto>> GetById(Guid id, CancellationToken ct)
     {
@@ -39,11 +48,19 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
     }
 
     [HttpGet("barber")]
-    [Authorize(Roles = "Barber")]
+    [Authorize(Roles = "Barber,Receptionist")]
     public async Task<ActionResult<IEnumerable<AppointmentDto>>> GetBarberAppointments(
         [FromQuery] DateTime? date, CancellationToken ct)
     {
-        var result = await appointmentService.GetBarberAppointmentsAsync(UserId, date ?? DateTime.Today, ct);
+        var result = await appointmentService.GetBarberAppointmentsAsync(UserId, date ?? BrtDate.ToBrtCalendarDate(DateTime.UtcNow), ct);
+        return Ok(result);
+    }
+
+    [HttpGet("barber/pending")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<IEnumerable<AppointmentDto>>> GetPendingAppointments(CancellationToken ct)
+    {
+        var result = await appointmentService.GetPendingAppointmentsAsync(UserId, ct);
         return Ok(result);
     }
 
@@ -51,17 +68,91 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<TimeSlotDto>>> GetSlots(
         [FromQuery] Guid barberProfileId, [FromQuery] Guid serviceId,
-        [FromQuery] DateTime date, CancellationToken ct)
+        [FromQuery] DateTime date, [FromQuery] Guid? professionalId, CancellationToken ct)
     {
-        var result = await appointmentService.GetAvailableSlotsAsync(barberProfileId, serviceId, date, ct);
+        var result = await appointmentService.GetAvailableSlotsAsync(barberProfileId, serviceId, date, professionalId, ct);
         return Ok(result);
     }
 
     [HttpPut("{id:guid}/confirm")]
-    [Authorize(Roles = "Barber")]
+    [Authorize(Roles = "Barber,Receptionist")]
     public async Task<ActionResult<AppointmentDto>> Confirm(Guid id, CancellationToken ct)
     {
         var result = await appointmentService.ConfirmAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/start")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> Start(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.StartAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    // Concluir fica só com Barber/Professional de propósito — envolve split financeiro e
+    // pagamento, não é liberado pra recepção por padrão (ver decisão registrada no Bloco 2.14).
+    [HttpPut("{id:guid}/complete")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<AppointmentDto>> Complete(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.CompleteAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/checkin")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> CheckIn(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.CheckInAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/call")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> Call(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.MarkCalledAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/noshow")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> NoShow(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.MarkNoShowAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpGet("queue")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<IEnumerable<AppointmentDto>>> GetQueue([FromQuery] DateTime? date, CancellationToken ct)
+    {
+        var result = await appointmentService.GetQueueAsync(UserId, date ?? BrtDate.ToBrtCalendarDate(DateTime.UtcNow), ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/sell")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<AppointmentDto>> SellProduct(Guid id, [FromBody] SellProductDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.SellProductAsync(id, UserId, dto.ProductId, ct);
+        return Ok(result);
+    }
+
+    [HttpDelete("{id:guid}/sell/{itemId:guid}")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<AppointmentDto>> RemoveSaleItem(Guid id, Guid itemId, CancellationToken ct)
+    {
+        var result = await appointmentService.RemoveSaleItemAsync(id, UserId, itemId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> AssignProfessional(Guid id, [FromBody] AssignProfessionalDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.AssignProfessionalAsync(id, UserId, dto.ProfessionalId, ct);
         return Ok(result);
     }
 
@@ -84,6 +175,97 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
     public async Task<ActionResult<AppointmentDto>> Pay(Guid id, CancellationToken ct)
     {
         var result = await appointmentService.MarkPaidAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("professional-walkin")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalCreateWalkIn([FromBody] CreateWalkInAppointmentDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalCreateWalkInAsync(UserId, dto, ct);
+        return Ok(result);
+    }
+
+    [HttpGet("professional/me")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<IEnumerable<AppointmentDto>>> GetProfessionalAgenda([FromQuery] DateTime? date, CancellationToken ct)
+    {
+        var result = await appointmentService.GetProfessionalAppointmentsAsync(UserId, date ?? BrtDate.ToBrtCalendarDate(DateTime.UtcNow), ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-confirm")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalConfirm(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalConfirmAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-start")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalStart(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalStartAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-checkin")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalCheckIn(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalCheckInAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-call")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalCall(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalMarkCalledAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-noshow")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalNoShow(Guid id, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalMarkNoShowAsync(id, UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpPut("{id:guid}/professional-complete")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalComplete(Guid id, [FromBody] CompleteAppointmentDto dto, CancellationToken ct)
+    {
+        if (!Enum.TryParse<BarberShop.Domain.Enums.PaymentReceivedBy>(dto.PaymentReceivedBy, true, out var paymentReceivedBy))
+            return BadRequest("Quem recebeu o pagamento é obrigatório.");
+
+        var result = await appointmentService.ProfessionalCompleteAsync(id, UserId, paymentReceivedBy, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/professional-sell")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalSellProduct(Guid id, [FromBody] SellProductDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalSellProductAsync(id, UserId, dto.ProductId, ct);
+        return Ok(result);
+    }
+
+    [HttpDelete("{id:guid}/professional-sell/{itemId:guid}")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalRemoveSaleItem(Guid id, Guid itemId, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalRemoveSaleItemAsync(id, UserId, itemId, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/professional-sell-service")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalSellService(Guid id, [FromBody] SellServiceDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalSellServiceAsync(id, UserId, dto.ServiceId, ct);
         return Ok(result);
     }
 }

@@ -119,8 +119,12 @@ public class PostsController(AppDbContext db, IBarberRepository barberRepo) : Co
     public async Task<IActionResult> AddPhoto(Guid id, IFormFile file,
         [FromServices] BarberShop.Application.Interfaces.IFileStorageService fileStorage, CancellationToken ct)
     {
+        var barber = await barberRepo.GetByUserIdAsync(UserId, ct);
+        if (barber == null) return NotFound();
+
         var post = await db.Posts.FindAsync([id], ct);
         if (post == null) return NotFound();
+        if (post.BarberProfileId != barber.Id) return Forbid();
         if (file.Length == 0) return BadRequest("Arquivo inválido.");
 
         using var stream = file.OpenReadStream();

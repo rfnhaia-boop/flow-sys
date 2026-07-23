@@ -17,6 +17,9 @@ public class BarberProfile : BaseEntity
     public double? Latitude { get; private set; }
     public double? Longitude { get; private set; }
     public string? BannerUrl { get; private set; }
+    public string? LogoUrl { get; private set; }
+    public string? AccentColor { get; private set; } = "#c8a55a";
+    public string CatalogStyle { get; private set; } = "neon";
     public bool AcceptsPix { get; private set; } = true;
     public bool AcceptsCard { get; private set; } = true;
     public bool AcceptsCash { get; private set; } = true;
@@ -26,6 +29,8 @@ public class BarberProfile : BaseEntity
     public bool IsVerified { get; private set; }
     public decimal CommissionPercent { get; private set; } = 10m;
     public bool StoreEnabled { get; private set; } = false;
+    public string? FidelixUrl { get; private set; }
+    public decimal MonthlyGoal { get; private set; }
 
     public User User { get; private set; } = null!;
     public ICollection<Service> Services { get; private set; } = [];
@@ -54,7 +59,8 @@ public class BarberProfile : BaseEntity
     public void UpdateProfile(string shopName, string barberName, string whatsApp,
         string? description, string? specialties, string? address, string? city,
         string? neighborhood, string? state, string? bannerUrl,
-        bool acceptsPix = true, bool acceptsCard = true, bool acceptsCash = true, string? pixKey = null)
+        bool acceptsPix = true, bool acceptsCard = true, bool acceptsCash = true, string? pixKey = null,
+        string? accentColor = null, string? catalogStyle = null)
     {
         ShopName = shopName;
         BarberName = barberName;
@@ -70,6 +76,8 @@ public class BarberProfile : BaseEntity
         AcceptsCard = acceptsCard;
         AcceptsCash = acceptsCash;
         PixKey = pixKey;
+        AccentColor = accentColor ?? "#c8a55a";
+        if (catalogStyle != null) CatalogStyle = catalogStyle;
         SetUpdated();
     }
 
@@ -77,6 +85,31 @@ public class BarberProfile : BaseEntity
     {
         StoreEnabled = storeEnabled;
         CommissionPercent = Math.Clamp(commissionPercent, 0, 50);
+        SetUpdated();
+    }
+
+    public void SetLogoUrl(string url)
+    {
+        LogoUrl = url;
+        SetUpdated();
+    }
+
+    public void SetBannerUrl(string url)
+    {
+        BannerUrl = url;
+        SetUpdated();
+    }
+
+    public void SetMonthlyGoal(decimal amount)
+    {
+        if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), "A meta não pode ser negativa.");
+        MonthlyGoal = amount;
+        SetUpdated();
+    }
+
+    public void SetFidelixUrl(string? fidelixUrl)
+    {
+        FidelixUrl = string.IsNullOrWhiteSpace(fidelixUrl) ? null : fidelixUrl.Trim();
         SetUpdated();
     }
 

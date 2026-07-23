@@ -1,3 +1,4 @@
+using BarberShop.Application.Common;
 using BarberShop.Domain.Entities;
 using BarberShop.Domain.Interfaces;
 using BarberShop.Infrastructure.Data;
@@ -10,7 +11,7 @@ namespace BarberShop.Infrastructure.Repositories;
 public class BarberRepository(AppDbContext db) : BaseRepository<BarberProfile>(db), IBarberRepository
 {
     public async Task<IEnumerable<BarberProfile>> SearchAsync(
-        string? query, decimal? minRating, int page, int pageSize, CancellationToken ct = default)
+        string? query, decimal? minRating, int page, int pageSize, double? lat = null, double? lng = null, CancellationToken ct = default)
     {
         // Carrega do banco com filtros básicos
         var q = Db.BarberProfiles
@@ -26,11 +27,12 @@ public class BarberRepository(AppDbContext db) : BaseRepository<BarberProfile>(d
         var all = await q.ToListAsync(ct);
 
         // Filtragem em memória com normalização de acentos
-        List<BarberProfile> list;
+        List<BarberProfile> filtered;
+        IOrderedEnumerable<BarberProfile> ordered;
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = Normalize(query);
-            list = all.Where(b =>
+            filtered = all.Where(b =>
                 Normalize(b.BarberName).Contains(term) ||
                 Normalize(b.ShopName).Contains(term) ||
                 (b.City != null && Normalize(b.City).Contains(term)) ||
@@ -40,7 +42,7 @@ public class BarberRepository(AppDbContext db) : BaseRepository<BarberProfile>(d
             ).ToList();
 
             // Ordena: localização primeiro, depois nome, depois avaliação
-            list = list
+            ordered = filtered
                 .OrderByDescending(b =>
                     ((b.City != null && Normalize(b.City).Contains(term)) ? 4 : 0) +
                     ((b.Neighborhood != null && Normalize(b.Neighborhood).Contains(term)) ? 4 : 0) +
@@ -48,22 +50,32 @@ public class BarberRepository(AppDbContext db) : BaseRepository<BarberProfile>(d
                     (Normalize(b.BarberName).Contains(term) ? 2 : 0) +
                     (Normalize(b.ShopName).Contains(term) ? 2 : 0) +
                     ((b.Specialties != null && Normalize(b.Specialties).Contains(term)) ? 1 : 0))
-                .ThenByDescending(b => b.AverageRating)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
+                .ThenByDescending(b => b.AverageRating);
+        }
+        else if (lat.HasValue && lng.HasValue)
+        {
+            // Sem busca por texto: navegação por proximidade, distância manda
+            filtered = all;
+            ordered = filtered
+                .OrderBy(b => b.Latitude.HasValue && b.Longitude.HasValue
+                    ? GeoUtils.HaversineKm(lat.Value, lng.Value, b.Latitude.Value, b.Longitude.Value)
+                    : double.MaxValue)
+                .ThenByDescending(b => b.AverageRating);
         }
         else
         {
-            list = list = all
-                .OrderByDescending(b => b.AverageRating)
-                .ThenByDescending(b => b.TotalReviews)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
+            filtered = all;
+            ordered = filtered.OrderByDescending(b => b.AverageRating).ThenByDescending(b => b.TotalReviews);
         }
 
-        return list;
+        // Com busca por texto ativa, a distância só desempata a relevância
+        IEnumerable<BarberProfile> result = query is { Length: > 0 } && lat.HasValue && lng.HasValue
+            ? ordered.ThenBy(b => b.Latitude.HasValue && b.Longitude.HasValue
+                ? GeoUtils.HaversineKm(lat.Value, lng.Value, b.Latitude.Value, b.Longitude.Value)
+                : double.MaxValue)
+            : ordered;
+
+        return result.Skip((page - 1) * pageSize).Take(pageSize).ToList();
     }
 
     // Remove acentos e converte para minúsculo para busca insensível a acentos
@@ -82,14 +94,16 @@ public class BarberRepository(AppDbContext db) : BaseRepository<BarberProfile>(d
         => await Db.BarberProfiles
             .Include(b => b.User)
             .Include(b => b.Services.Where(s => s.IsActive))
-            .Include(b => b.Availabilities)
+            .Include(b => b.Availabilities).ThenInclude(a => a.Periods)
             .Include(b => b.Photos.Where(p => p.IsActive))
-            .Include(b => b.Reviews.OrderByDescending(r => r.CreatedAt).Take(10))
+            .Include(b => b.Reviews)
+                .ThenInclude(r => r.ClientProfile)
+                    .ThenInclude(cp => cp.User)
             .FirstOrDefaultAsync(b => b.Id == id, ct);
 
     public async Task<BarberProfile?> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
         => await Db.BarberProfiles
             .Include(b => b.Services.Where(s => s.IsActive))
-            .Include(b => b.Availabilities)
+            .Include(b => b.Availabilities).ThenInclude(a => a.Periods)
             .FirstOrDefaultAsync(b => b.UserId == userId, ct);
 }

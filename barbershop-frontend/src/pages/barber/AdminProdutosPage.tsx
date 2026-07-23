@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
+import { myProductsApi } from '../../api/services';
+import type { MyProductItem } from '../../api/services';
 import { Button } from '../../components/ui/Button';
 import { Package, Plus, Pencil, Trash2, X, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -10,10 +12,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   Cuidados: 'Cuidados', Ferramentas: 'Ferramentas', Acessorios: 'Acessórios', Outros: 'Outros'
 };
 
-interface Product {
-  id: string; name: string; description?: string; price: number;
-  category: string; imageUrl?: string; stock: number; isFeatured: boolean; isActive: boolean;
-}
+type Product = MyProductItem;
 
 const emptyForm = { name: '', description: '', price: '', category: 'Outros', stock: '0', isFeatured: false, image: null as File | null };
 
@@ -24,8 +23,8 @@ export function AdminProdutosPage() {
   const [preview, setPreview] = useState<string | null>(null);
 
   const { data: products = [], isLoading } = useQuery<Product[]>({
-    queryKey: ['admin-products'],
-    queryFn: () => api.get('/store/products').then(r => r.data),
+    queryKey: ['my-products'],
+    queryFn: () => myProductsApi.getMine(),
   });
 
   const { data: commissions } = useQuery({
@@ -42,32 +41,32 @@ export function AdminProdutosPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const fd = new FormData();
-      fd.append('name', form.name);
-      fd.append('description', form.description);
-      fd.append('price', form.price);
-      fd.append('category', form.category);
-      fd.append('stock', form.stock);
-      fd.append('isFeatured', String(form.isFeatured));
-      if (form.image) fd.append('image', form.image);
+      const payload = {
+        name: form.name,
+        description: form.description || undefined,
+        price: Number(form.price),
+        category: form.category,
+        stock: Number(form.stock),
+        image: form.image ?? undefined,
+      };
       if (modal.editing) {
-        await api.put(`/admin/products/${modal.editing.id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+        await myProductsApi.update(modal.editing.id, { ...payload, isFeatured: form.isFeatured });
       } else {
-        await api.post('/admin/products', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+        await myProductsApi.create(payload);
       }
     },
     onSuccess: () => {
       toast.success(modal.editing ? 'Produto atualizado!' : 'Produto criado!');
       setModal({ open: false, editing: null });
-      qc.invalidateQueries({ queryKey: ['admin-products'] });
+      qc.invalidateQueries({ queryKey: ['my-products'] });
       qc.invalidateQueries({ queryKey: ['store-products'] });
     },
     onError: () => toast.error('Erro ao salvar produto.'),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/admin/products/${id}`),
-    onSuccess: () => { toast.success('Produto removido.'); qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+    mutationFn: (id: string) => myProductsApi.delete(id),
+    onSuccess: () => { toast.success('Produto removido.'); qc.invalidateQueries({ queryKey: ['my-products'] }); },
   });
 
   return (

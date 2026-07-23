@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { barbersApi } from '../api/services';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { CheckCircle, QrCode, CreditCard, Package } from 'lucide-react';
 import { Button } from '../components/ui/Button';
+import { ReviewPrompt } from '../components/ReviewPrompt';
 import toast from 'react-hot-toast';
 
 type Step = 'review' | 'payment' | 'success';
@@ -44,11 +47,16 @@ export function LojaCheckoutPage() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [cardData, setCardData] = useState({ number: '', holder: '', expiry: '', cvv: '' });
   const [copied, setCopied] = useState(false);
 
   const pixPayload = genPix(total);
   const pixQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(pixPayload)}`;
+
+  const { data: referralBarber } = useQuery({
+    queryKey: ['barber', referralBarberId],
+    queryFn: () => barbersApi.getById(referralBarberId),
+    enabled: !!referralBarberId && step === 'success',
+  });
 
   const createAndPay = async () => {
     setProcessing(true);
@@ -80,12 +88,23 @@ export function LojaCheckoutPage() {
           <CheckCircle className="w-10 h-10 text-green-500" />
         </div>
         <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white mb-2">Pedido confirmado!</h2>
-        <p className="text-gray-500 dark:text-gray-400 mb-6">
+        <p className="text-gray-500 dark:text-gray-400 mb-2">
           Seu pedido foi realizado com sucesso. Em breve você receberá atualizações.
         </p>
+        <p className="text-xs text-amber-600 dark:text-amber-400 mb-6">
+          Pagamento simulado (modo demonstração) — nenhum valor foi cobrado.
+        </p>
         <p className="text-sm text-gray-400 mb-6">Pedido #{orderId?.slice(0, 8).toUpperCase()}</p>
+        {referralBarber && (
+          <ReviewPrompt
+            barberProfileId={referralBarber.id}
+            googleQuery={[referralBarber.shopName, referralBarber.address, referralBarber.neighborhood, referralBarber.city, referralBarber.state].filter(Boolean).join(', ')}
+            accent="#d97706"
+            className="mb-6 text-left"
+          />
+        )}
         <div className="flex flex-col gap-3">
-          <Button onClick={() => navigate('/loja')} className="w-full">Continuar comprando</Button>
+          <Button onClick={() => navigate(referralBarberId ? `/loja?ref=${referralBarberId}` : '/loja')} className="w-full">Continuar comprando</Button>
           <button onClick={() => navigate('/')} className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
             Voltar ao início
           </button>
@@ -151,6 +170,11 @@ export function LojaCheckoutPage() {
 
         {step === 'payment' && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-gray-100 dark:border-gray-700 shadow-sm">
+            <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700/50 px-4 py-3">
+              <span className="text-sm text-amber-800 dark:text-amber-300">
+                <strong>Modo demonstração:</strong> este pagamento é simulado, nenhum valor será cobrado de verdade.
+              </span>
+            </div>
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-bold text-gray-900 dark:text-white">Pagamento</h2>
               <span className="text-2xl font-extrabold text-amber-600">R$ {total.toFixed(2)}</span>
@@ -159,7 +183,7 @@ export function LojaCheckoutPage() {
             <div className="space-y-3 mb-6">
               {[
                 { id: 'pix' as const, label: 'Pix', sub: 'Aprovação imediata', icon: <QrCode size={18} className="text-green-600" />, bg: 'bg-green-50 dark:bg-green-900/20' },
-                { id: 'card' as const, label: 'Cartão de crédito', sub: 'Visa, Mastercard, Elo', icon: <CreditCard size={18} className="text-blue-600" />, bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                { id: 'card' as const, label: 'Cartão de crédito', sub: 'Simulação segura — sem dados do cartão', icon: <CreditCard size={18} className="text-blue-600" />, bg: 'bg-blue-50 dark:bg-blue-900/20' },
               ].map(m => (
                 <button key={m.id} onClick={() => setMethod(m.id)}
                   className={`w-full flex items-center gap-4 p-4 rounded-2xl border-2 transition-all ${method === m.id ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-amber-300'}`}>
@@ -176,10 +200,11 @@ export function LojaCheckoutPage() {
             {method === 'pix' && (
               <div className="text-center mb-4">
                 <div className="inline-block p-3 bg-white rounded-2xl shadow-md mb-3">
-                  <img src={pixQrUrl} alt="QR Code Pix" className="w-44 h-44 rounded-xl" />
+                  <img src={pixQrUrl} alt="QR Code Pix (demonstração)" className="w-44 h-44 rounded-xl" />
                 </div>
+                <p className="text-[11px] text-gray-400 mb-2">QR Code de demonstração — não é uma chave Pix real</p>
                 <button
-                  onClick={() => { navigator.clipboard.writeText(pixPayload); setCopied(true); setTimeout(() => setCopied(false), 3000); toast.success('Código Pix copiado!'); }}
+                  onClick={() => { navigator.clipboard.writeText(pixPayload); setCopied(true); setTimeout(() => setCopied(false), 3000); toast.success('Código copiado (demonstração)'); }}
                   className="text-xs text-amber-600 dark:text-amber-400 hover:underline">
                   {copied ? '✓ Copiado!' : 'Copiar código Pix'}
                 </button>
@@ -187,30 +212,15 @@ export function LojaCheckoutPage() {
             )}
 
             {method === 'card' && (
-              <div className="space-y-3 mb-4">
-                <input value={cardData.number} onChange={e => setCardData(d => ({ ...d, number: e.target.value.replace(/\D/g, '').replace(/(\d{4})/g, '$1 ').trim().slice(0, 19) }))}
-                  placeholder="0000 0000 0000 0000" maxLength={19}
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono text-sm" />
-                <input value={cardData.holder} onChange={e => setCardData(d => ({ ...d, holder: e.target.value.toUpperCase() }))}
-                  placeholder="NOME NO CARTÃO"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm" />
-                <div className="grid grid-cols-2 gap-3">
-                  <input value={cardData.expiry} onChange={e => setCardData(d => ({ ...d, expiry: e.target.value.replace(/\D/g, '').replace(/(\d{2})(\d)/, '$1/$2').slice(0, 5) }))}
-                    placeholder="MM/AA" maxLength={5}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono text-sm" />
-                  <input value={cardData.cvv} onChange={e => setCardData(d => ({ ...d, cvv: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                    placeholder="CVV" maxLength={4}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono text-sm" />
-                </div>
-              </div>
+              <p className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+                No modo demonstração, não solicitamos nem armazenamos dados de cartão.
+              </p>
             )}
 
             <div className="flex gap-3">
               <Button variant="secondary" onClick={() => setStep('review')}>Voltar</Button>
-              <Button onClick={createAndPay} loading={processing}
-                disabled={method === 'card' && (!cardData.number || !cardData.holder || !cardData.expiry || !cardData.cvv)}
-                className="flex-1">
-                {processing ? 'Processando...' : `Pagar R$ ${total.toFixed(2)}`}
+              <Button onClick={createAndPay} loading={processing} className="flex-1">
+                {processing ? 'Processando...' : `Simular pagamento de R$ ${total.toFixed(2)}`}
               </Button>
             </div>
           </div>

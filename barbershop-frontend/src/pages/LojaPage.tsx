@@ -54,7 +54,7 @@ export function LojaPage() {
 
   const handleAdd = (p: Product) => {
     if (p.stock === 0) { toast.error('Produto sem estoque.'); return; }
-    add({ id: p.id, name: p.name, price: p.price, imageUrl: p.imageUrl ?? undefined });
+    add({ id: p.id, name: p.name, price: p.price, imageUrl: p.imageUrl ?? undefined, stock: p.stock });
     toast.success(`${p.name} adicionado ao carrinho!`);
   };
 
@@ -269,7 +269,8 @@ export function LojaPage() {
                         </button>
                         <span className="w-5 text-center text-sm font-bold">{item.quantity}</span>
                         <button onClick={() => update(item.id, item.quantity + 1)}
-                          className="w-6 h-6 rounded-md bg-amber-500 text-white flex items-center justify-center">
+                          disabled={item.stock !== undefined && item.quantity >= item.stock}
+                          className="w-6 h-6 rounded-md bg-amber-500 text-white flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed">
                           <Plus size={10} />
                         </button>
                         <button onClick={() => remove(item.id)} className="ml-1 text-gray-400 hover:text-red-500 transition-colors">
