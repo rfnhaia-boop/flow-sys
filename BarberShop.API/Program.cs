@@ -12,6 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using System.Threading.RateLimiting;
 
 System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
@@ -106,15 +107,30 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("fixed", _ =>
-        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-            "global",
-            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var rule = ApiRateLimitRules.Resolve(context.Request.Method, context.Request.Path);
+        if (rule is null)
+            return RateLimitPartition.GetNoLimiter("unlimited");
+
+        var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{rule.Name}:{clientIp}",
+            _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 100,
-                Window = TimeSpan.FromMinutes(1)
-            }));
-    options.RejectionStatusCode = 429;
+                PermitLimit = rule.PermitLimit,
+                Window = RateLimitRule.Window,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Muitas requisições. Tente novamente em breve." }, cancellationToken);
+    };
 });
 
 // Repositories
