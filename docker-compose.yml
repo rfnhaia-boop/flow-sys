@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: barbershop
-      POSTGRES_PASSWORD: BarberShop2024
-      POSTGRES_DB: barbershopdb
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
     ports:
       - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U barbershop -d barbershopdb"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,11 +23,20 @@ services:
       - "7000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - DATABASE_URL=Host=postgres;Port=5432;Database=barbershopdb;Username=barbershop;Password=BarberShop2024
-      - Jwt__Key=BarberShop_SuperSecretKey_2024_MustBeAtLeast32Characters!
-      - Jwt__Issuer=BarberShopAPI
-      - Jwt__Audience=BarberShopClients
-      - AllowedOrigins=http://localhost:3000,http://localhost:5173
+      - DATABASE_URL=Host=postgres;Port=5432;Database=${POSTGRES_DB:?POSTGRES_DB is required};Username=${POSTGRES_USER:?POSTGRES_USER is required};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - Jwt__Key=${JWT_KEY:?JWT_KEY is required}
+      - Jwt__Issuer=${JWT_ISSUER:?JWT_ISSUER is required}
+      - Jwt__Audience=${JWT_AUDIENCE:?JWT_AUDIENCE is required}
+      - Jwt__ExpiresInMinutes=${JWT_EXPIRES_IN_MINUTES:?JWT_EXPIRES_IN_MINUTES is required}
+      - AllowedOrigins=${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required}
+      - BaseUrl=${BASE_URL:?BASE_URL is required}
+      - Google__ClientId=${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      - WhatsApp__ApiUrl=${WHATSAPP_API_URL:-}
+      - WhatsApp__Token=${WHATSAPP_TOKEN:-}
+      - BootstrapAdmin__Enabled=${BOOTSTRAP_ADMIN_ENABLED:-false}
+      - BootstrapAdmin__Name=${BOOTSTRAP_ADMIN_NAME:-}
+      - BootstrapAdmin__Email=${BOOTSTRAP_ADMIN_EMAIL:-}
+      - BootstrapAdmin__Password=${BOOTSTRAP_ADMIN_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

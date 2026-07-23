@@ -60,7 +60,14 @@ else
             sql => sql.MigrationsAssembly("BarberShop.Infrastructure")));
 }
 
-var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key not configured");
+static string RequireConfiguration(IConfiguration configuration, string key)
+    => configuration[key] is { Length: > 0 } value
+        ? value
+        : throw new InvalidOperationException($"Configuração obrigatória ausente: {key}");
+
+var jwtKey = RequireConfiguration(builder.Configuration, "Jwt:Key");
+var jwtIssuer = RequireConfiguration(builder.Configuration, "Jwt:Issuer");
+var jwtAudience = RequireConfiguration(builder.Configuration, "Jwt:Audience");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -69,9 +76,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidIssuer = jwtIssuer,
             ValidateAudience = true,
-            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidAudience = jwtAudience,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };
@@ -81,9 +88,14 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddCors(options =>
 {
+    var configuredOrigins = builder.Configuration["AllowedOrigins"];
+    if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(configuredOrigins))
+        throw new InvalidOperationException("Configuração obrigatória ausente: AllowedOrigins");
+
     options.AddPolicy("AllowFrontend", policy =>
         policy.WithOrigins(
-            builder.Configuration["AllowedOrigins"]?.Split(',') ?? ["http://localhost:3000", "http://localhost:5173"])
+            configuredOrigins?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                ?? ["http://localhost:3000", "http://localhost:5173"])
         .AllowAnyMethod()
         .AllowAnyHeader()
         .AllowCredentials());
