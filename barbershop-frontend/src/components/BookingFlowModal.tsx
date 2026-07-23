@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, CheckCircle, Clock, Calendar as CalendarIcon, User, Loader2, AlertCircle, Scissors, Star, ImageIcon, MapPin, Ticket } from 'lucide-react';
 import { GlassButton } from './ui/glass-button';
@@ -68,15 +68,20 @@ interface BookingFlowModalProps {
   onViewAppointments?: () => void;
 }
 
-export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId, themeAccent, themeAccentRgb, onViewAppointments }: BookingFlowModalProps) {
+export function BookingFlowModal(props: BookingFlowModalProps) {
+  if (!props.isOpen) return null;
+
+  return <BookingFlowModalContent key={`${props.barberInfo.id}:${props.initialServiceId ?? ''}`} {...props} />;
+}
+
+function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId, themeAccent, themeAccentRgb, onViewAppointments }: BookingFlowModalProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const isClient = user?.userType === 'Client';
-  const [step, setStep] = useState<Step>('service');
+  const [step, setStep] = useState<Step>(initialServiceId ? 'barber' : 'service');
   const [showAuthPopup, setShowAuthPopup] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(initialServiceId || null);
-  const [selectedBarberId, setSelectedBarberId] = useState<string | null>(null);
+  const [selectedBarberId] = useState<string | null>(barberInfo.id);
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -88,53 +93,34 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      if (initialServiceId) {
-        setSelectedServiceId(initialServiceId);
-        setStep('barber');
-      } else {
-        setSelectedServiceId(null);
-        setStep('service');
-      }
-      setSelectedBarberId(barberInfo?.id || null);
-      setSelectedProfessionalId(null);
-      setSelectedTime(null);
-      setNotes('');
-      setLightboxUrl(null);
-      setSelectedUpsells(new Set());
-      setSelectedUserCouponId(null);
-    }
-  }, [isOpen, initialServiceId]);
-
   const { data: services, isLoading: loadingServices, isError: servicesError, refetch: refetchServices } = useQuery({
     queryKey: ['barber-services', barberInfo?.id],
     queryFn: () => barbersApi.getServices(barberInfo.id),
-    enabled: !!barberInfo?.id && isOpen,
+    enabled: !!barberInfo?.id,
   });
 
   const { data: barberPosts } = useQuery({
     queryKey: ['barber-posts', barberInfo?.id],
     queryFn: () => postsApi.getBarberPosts(barberInfo.id),
-    enabled: !!barberInfo?.id && isOpen,
+    enabled: !!barberInfo?.id,
   });
 
   const { data: upsells, isError: upsellsError, refetch: refetchUpsells } = useQuery({
     queryKey: ['barber-upsells', barberInfo?.id],
     queryFn: () => upsellsApi.getByBarber(barberInfo.id),
-    enabled: !!barberInfo?.id && isOpen,
+    enabled: !!barberInfo?.id,
   });
 
   const { data: professionals, isError: professionalsError, refetch: refetchProfessionals } = useQuery({
     queryKey: ['barber-professionals', barberInfo?.id],
     queryFn: () => professionalsApi.getByBarber(barberInfo.id),
-    enabled: !!barberInfo?.id && isOpen,
+    enabled: !!barberInfo?.id,
   });
 
   const { data: myCoupons } = useQuery({
     queryKey: ['my-coupons'],
     queryFn: () => couponsApi.getMyCoupons(),
-    enabled: !!user && isOpen,
+    enabled: !!user,
   });
 
   const applicableCoupons = (myCoupons || []).filter(
@@ -146,7 +132,7 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
   const { data: professionalPhotos } = useQuery({
     queryKey: ['professional-photos', selectedProfessionalId],
     queryFn: () => professionalsApi.getPhotos(selectedProfessionalId!),
-    enabled: !!selectedProfessionalId && isOpen,
+    enabled: !!selectedProfessionalId,
   });
 
   const targetBarberId = selectedBarberId || barberInfo?.id;
@@ -156,12 +142,6 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
     queryFn: () => appointmentsApi.getSlots(targetBarberId!, selectedServiceId!, format(selectedDate, 'yyyy-MM-dd'), selectedProfessionalId || undefined),
     enabled: !!targetBarberId && !!selectedServiceId && step === 'datetime',
   });
-
-  // Serviço, profissional ou data mudaram: o horário escolhido antes pode não valer mais
-  // (era de outro profissional, outro serviço ou outro dia), então limpa e força reescolher.
-  useEffect(() => {
-    setSelectedTime(null);
-  }, [selectedServiceId, selectedProfessionalId, selectedDate]);
 
   const createMutation = useMutation({
     mutationFn: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; userCouponId?: string }) =>
@@ -326,7 +306,7 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
                 <motion.div
                   key={s.id}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => setSelectedServiceId(s.id)}
+                  onClick={() => { setSelectedServiceId(s.id); setSelectedTime(null); }}
                   className={`glass-service-card ${active ? 'selected' : ''}`}
                   style={cssVars}
                 >
@@ -400,7 +380,7 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
-                  onClick={() => setSelectedProfessionalId(null)}
+                  onClick={() => { setSelectedProfessionalId(null); setSelectedTime(null); }}
                   className={`relative flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all z-10 border-none bg-transparent cursor-pointer ${!selectedProfessionalId ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   {!selectedProfessionalId && (
@@ -423,7 +403,7 @@ export function BookingFlowModal({ isOpen, onClose, barberInfo, initialServiceId
                   return (
                     <button
                       key={p.id}
-                      onClick={() => setSelectedProfessionalId(p.id)}
+                      onClick={() => { setSelectedProfessionalId(p.id); setSelectedTime(null); }}
                       className={`relative flex items-center gap-2 pl-2.5 pr-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all z-10 border-none bg-transparent cursor-pointer ${active ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
                     >
                       {active && (
