@@ -156,9 +156,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DATABASE_URL")))
-        db.Database.EnsureCreated(); // PostgreSQL: cria schema direto pelo modelo
-    else
+    // Toda base, inclusive PostgreSQL, é criada e evoluída somente por migrations EF.
+    // `EnsureCreated` não registra histórico e impediria a evolução segura do schema.
+    if (db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
     {
         // A versão distribuída em julho começou pelo baseline 20260709224948.
         // A versão atual restaura o histórico original 202606*. Quando encontrar
@@ -178,9 +178,10 @@ using (var scope = app.Services.CreateScope())
                 """);
         }
 
-        if (db.Database.GetPendingMigrations().Any())
-            db.Database.Migrate(); // SQLite: aplica migrations normalmente
     }
+
+    if (db.Database.GetPendingMigrations().Any())
+        db.Database.Migrate();
 
     // Bootstrap de administrador é opt-in e só funciona enquanto não existir nenhum admin.
     // As credenciais vêm exclusivamente de variáveis externas e nunca são registradas em logs.
