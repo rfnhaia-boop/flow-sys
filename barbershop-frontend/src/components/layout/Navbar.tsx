@@ -4,8 +4,8 @@ import { openAppointmentsPanel } from '../../utils/appointmentsPanelBus';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Scissors, LayoutDashboard, Calendar, Users, Globe, Grid,
-  ImagePlus, Settings, Map, Trophy, BarChart2, Ticket,
-  ShoppingBag, Zap, ShieldCheck, Tag, Plug, Menu, X, UserCog, Wallet, ChevronDown, ClipboardList
+  Settings, Map, Trophy, BarChart2, Ticket,
+  ShoppingBag, Zap, Tag, Plug, Menu, X, UserCog, Wallet, ChevronDown, ClipboardList
 } from 'lucide-react';
 
 type MobileNavEntry =
@@ -27,23 +27,20 @@ export function Navbar() {
   const { user, isBarber, isProfessional, isReceptionist, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [marketplaceOpenPath, setMarketplaceOpenPath] = useState<string | null>(null);
+  const [mobileNavOpenPath, setMobileNavOpenPath] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setMarketplaceOpen(false);
-    setMobileNavOpen(false);
-  }, [location.pathname]);
+  const marketplaceOpen = marketplaceOpenPath === location.pathname;
+  const mobileNavOpen = mobileNavOpenPath === location.pathname;
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setMarketplaceOpen(false);
+        setMarketplaceOpenPath(null);
       }
       if (mobileNavRef.current && !mobileNavRef.current.contains(e.target as Node)) {
-        setMobileNavOpen(false);
+        setMobileNavOpenPath(null);
       }
     }
     if (marketplaceOpen || mobileNavOpen) document.addEventListener('mousedown', handleClickOutside);
@@ -75,7 +72,7 @@ export function Navbar() {
             {/* Menu mobile (hamburguer) */}
             <div className={`relative ${user && isBarber ? 'lg:hidden' : 'md:hidden'}`} ref={mobileNavRef}>
               <button
-                onClick={() => setMobileNavOpen(v => !v)}
+                onClick={() => setMobileNavOpenPath(mobileNavOpen ? null : location.pathname)}
                 className="p-2 rounded-lg transition-colors text-[#a1a1aa] hover:text-white hover:bg-[#2a2a2a]/50"
               >
                 {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
@@ -204,7 +201,7 @@ export function Navbar() {
               <>
                 <div className="relative" ref={dropdownRef}>
                   <button
-                    onClick={() => setMarketplaceOpen(!marketplaceOpen)}
+                    onClick={() => setMarketplaceOpenPath(marketplaceOpen ? null : location.pathname)}
                     className="p-2 rounded-lg transition-colors text-[#a1a1aa] hover:text-white hover:bg-[#2a2a2a]/50"
                     title="Mockups"
                   >
@@ -364,15 +361,14 @@ function NavLink({ to, icon, label }: { to: string; icon: React.ReactNode; label
 
 function NavGroupLink({ label, icon, options }: { label: string; icon: React.ReactNode; options: { to: string; icon: React.ReactNode; label: string }[] }) {
   const location = useLocation();
-  const [open, setOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const isActive = options.some(o => location.pathname === o.to);
-
-  useEffect(() => setOpen(false), [location.pathname]);
+  const open = openPath === location.pathname;
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpenPath(null);
     }
     if (open) document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -383,7 +379,7 @@ function NavGroupLink({ label, icon, options }: { label: string; icon: React.Rea
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => setOpen(v => !v)}
+        onClick={() => setOpenPath(open ? null : location.pathname)}
         className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[10px] font-semibold uppercase transition-all"
         style={{
           color: isActive || open ? '#fff' : '#a1a1aa',
