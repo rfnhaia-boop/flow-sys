@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -18,6 +19,30 @@ System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalizat
 System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var reverseProxyEnabled = bool.TryParse(builder.Configuration["ReverseProxy:Enabled"], out var proxyEnabled) && proxyEnabled;
+if (reverseProxyEnabled)
+{
+    var configuredProxies = builder.Configuration["ReverseProxy:KnownProxies"]?
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    var trustedProxies = configuredProxies
+        .Select(value => System.Net.IPAddress.TryParse(value, out var address) ? address : null)
+        .Where(address => address is not null)
+        .Cast<System.Net.IPAddress>()
+        .ToArray();
+
+    if (trustedProxies.Length == 0)
+        throw new InvalidOperationException("ReverseProxy:KnownProxies é obrigatório quando ReverseProxy:Enabled=true.");
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownProxies.Clear();
+        foreach (var proxy in trustedProxies)
+            options.KnownProxies.Add(proxy);
+    });
+}
 
 builder.Services.AddControllers(options => options.Filters.AddService<ImageUploadValidationFilter>())
     .AddJsonOptions(o =>
@@ -295,6 +320,8 @@ app.Use(async (context, next) =>
     context.Response.Headers.Append("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     await next();
 });
+if (reverseProxyEnabled)
+    app.UseForwardedHeaders();
 if (app.Environment.IsProduction())
     app.UseHsts();
 app.UseHttpsRedirection();

@@ -31,6 +31,8 @@ services:
       - AllowedOrigins=${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required}
       - BaseUrl=${BASE_URL:?BASE_URL is required}
       - Google__ClientId=${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      - ReverseProxy__Enabled=${REVERSE_PROXY_ENABLED:-false}
+      - ReverseProxy__KnownProxies=${REVERSE_PROXY_KNOWN_PROXIES:-}
       - WhatsApp__ApiUrl=${WHATSAPP_API_URL:-}
       - WhatsApp__Token=${WHATSAPP_TOKEN:-}
       - BootstrapAdmin__Enabled=${BOOTSTRAP_ADMIN_ENABLED:-false}
