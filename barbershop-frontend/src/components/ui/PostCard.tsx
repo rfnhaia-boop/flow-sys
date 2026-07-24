@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, Send, X } from 'lucide-react';
+import { Heart, MessageCircle, Share2, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import { postsApi } from '../../api/services';
 import { useAuth } from '../../contexts/AuthContext';
 import type { Post } from '../../types';
