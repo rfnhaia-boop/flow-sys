@@ -4,6 +4,7 @@ import { Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { appointmentsApi, reviewsApi } from '../api/services';
 import { useAuth } from '../contexts/AuthContext';
+import type { Appointment } from '../types';
 
 interface ReviewPromptProps {
   barberProfileId: string;
@@ -27,7 +28,7 @@ export function ReviewPrompt({ barberProfileId, googleQuery, accent = '#c9a35a',
   });
 
   const reviewableAppointment = (myAppointments || []).find(
-    (a: any) => a.barberProfileId === barberProfileId && a.status === 'Completed' && !a.hasReview
+    (appointment: Appointment) => appointment.barberProfileId === barberProfileId && appointment.status === 'Completed' && !appointment.hasReview
   );
 
   const createReviewMutation = useMutation({
