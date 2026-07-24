@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { appointmentsApi, reviewsApi } from '../../api/services';
 import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { X, Calendar, Clock, Scissors, Star, CreditCard, CheckCircle, RefreshCw, History, AlertCircle } from 'lucide-react';
+import { X, Calendar, Scissors, Star, CreditCard, CheckCircle, RefreshCw, History, AlertCircle } from 'lucide-react';
 import { GlassButton } from '../ui/glass-button';
 import { StarRating } from '../ui/StarRating';
 import { PaymentPanel } from './PaymentPanel';
@@ -58,6 +58,21 @@ const statusClasses: Record<string, React.ReactNode> = {
   ),
 };
 
+function getPriorityAppointment(appointments: Appointment[]) {
+  return [...appointments].sort((a, b) => {
+    const priority = (appointment: Appointment) => appointment.status === 'InProgress' ? 0 : appointment.operationalStage === 'Called' ? 1 : appointment.operationalStage === 'Waiting' ? 2 : appointment.operationalStage === 'AwaitingArrival' ? 3 : 4;
+    return priority(a) - priority(b) || new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime();
+  })[0];
+}
+
+function getJourneyCopy(appointment: Appointment) {
+  if (appointment.status === 'InProgress') return { label: 'Em atendimento', message: 'Seu atendimento já começou.', step: 3 };
+  if (appointment.operationalStage === 'Called') return { label: 'Você foi chamado', message: 'Seu profissional já está pronto para receber você.', step: 2 };
+  if (appointment.operationalStage === 'Waiting') return { label: 'Você está aguardando', message: 'A barbearia registrou a sua chegada.', step: 1 };
+  if (appointment.status === 'Confirmed') return { label: 'Horário confirmado', message: 'Seu próximo cuidado está reservado.', step: 0 };
+  return { label: 'Aguardando confirmação', message: 'A barbearia ainda precisa confirmar este horário.', step: -1 };
+}
+
 interface MyAppointmentsPanelProps {
   isOpen: boolean;
   onClose: () => void;
@@ -109,6 +124,8 @@ export function MyAppointmentsPanel({ isOpen, onClose }: MyAppointmentsPanelProp
   const active = appointments?.filter((a: Appointment) => !['Completed', 'Cancelled', 'NoShow'].includes(a.status)) ?? [];
   const history = appointments?.filter((a: Appointment) => ['Completed', 'Cancelled', 'NoShow'].includes(a.status)) ?? [];
   const shown = tab === 'active' ? active : history;
+  const priorityAppointment = getPriorityAppointment(active);
+  const journey = priorityAppointment ? getJourneyCopy(priorityAppointment) : null;
 
   const handleReschedule = () => {
     if (!rescheduleModal || !newDate || !newTime) return;
@@ -177,6 +194,32 @@ export function MyAppointmentsPanel({ isOpen, onClose }: MyAppointmentsPanelProp
                     <X size={14} />
                   </button>
                 </div>
+
+                {/* Tabs Animadas (Framer Motion sliding capsule) */}
+                {!isLoading && !isError && priorityAppointment && journey && (
+                  <div className="mx-6 mt-4 rounded-2xl border border-[#c9a35a]/25 bg-gradient-to-br from-[#1a160d] via-[#100f0b] to-zinc-950 p-4 relative overflow-hidden">
+                    <div className="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#c9a35a]/10 blur-3xl pointer-events-none" />
+                    <div className="relative flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[8px] font-black uppercase tracking-[0.22em] text-[#c9a35a]">Acompanhe seu horário</span>
+                        <h3 className="mt-1 text-sm font-black uppercase tracking-wide text-white font-display" style={{ fontFamily: 'var(--font-display), Outfit, sans-serif' }}>{journey.label}</h3>
+                        <p className="mt-1 text-[10px] leading-relaxed text-zinc-400 font-sans">{journey.message}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[8px] font-black uppercase tracking-widest text-zinc-600">Próximo</p>
+                        <p className="mt-1 text-[11px] font-black text-[#e5c17d]">{format(new Date(priorityAppointment.scheduledAt), "dd MMM · HH:mm", { locale: ptBR })}</p>
+                      </div>
+                    </div>
+                    <div className="relative mt-4 grid grid-cols-4 gap-1">
+                      {['Confirmado', 'Chegada', 'Chamado', 'Atendimento'].map((step, index) => (
+                        <div key={step} className="min-w-0">
+                          <div className={`h-1 rounded-full ${index <= journey.step ? 'bg-[#c9a35a]' : 'bg-zinc-800'}`} />
+                          <p className={`mt-1.5 truncate text-[7px] font-black uppercase tracking-wide ${index <= journey.step ? 'text-zinc-300' : 'text-zinc-650'}`}>{step}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Tabs Animadas (Framer Motion sliding capsule) */}
                 <div className="flex gap-2 px-6 pt-3 pb-3 relative z-10 border-b border-zinc-900/60">
