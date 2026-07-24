@@ -1,15 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
 
 export function usePushNotifications() {
-  const [permission, setPermission] = useState<NotificationPermission>('default');
-  const [supported, setSupported] = useState(false);
-
-  useEffect(() => {
-    const ok = 'Notification' in window && 'serviceWorker' in navigator;
-    setSupported(ok);
-    if (ok) setPermission(Notification.permission);
-  }, []);
+  const [supported] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator,
+  );
+  const [permission, setPermission] = useState<NotificationPermission>(() =>
+    supported ? Notification.permission : 'default',
+  );
 
   const registerSW = async () => {
     try {
@@ -40,7 +38,8 @@ export function usePushNotifications() {
         toast.error('Permissão de notificação negada.');
         return false;
       }
-    } catch (e) {
+    } catch (error) {
+      console.error('Push permission request failed:', error);
       toast.error('Erro ao ativar notificações.');
       return false;
     }
