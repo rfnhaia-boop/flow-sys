@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plug, X, ExternalLink, CheckCircle, AlertCircle, Loader2, Phone, MessageSquare } from 'lucide-react';
+import { Plug, X, ExternalLink, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
