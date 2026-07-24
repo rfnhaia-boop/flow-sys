@@ -9,7 +9,6 @@ import {
   ShoppingCart,
   ArrowLeft,
   CheckCircle2,
-  Minus,
   Plus,
   Search,
   Package,
