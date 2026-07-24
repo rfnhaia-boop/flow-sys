@@ -172,12 +172,23 @@ export const postsApi = {
 export const couponsApi = {
   getActive: () => api.get<CouponItem[]>('/coupons').then(r => r.data),
   getMyCoupons: () => api.get<UserCouponItem[]>('/coupons/my-coupons').then(r => r.data),
-  create: (data: any) => api.post('/coupons', data).then(r => r.data),
+  create: (data: CreateCouponInput) => api.post('/coupons', data).then(r => r.data),
   redeem: (couponId: string) => api.post<RedeemCouponResponse>(`/coupons/${couponId}/redeem`).then(r => r.data),
   generateRandom: () => api.post<RedeemCouponResponse>('/coupons/generate').then(r => r.data),
   grant: (couponId: string, clientUserId: string) =>
     api.post<RedeemCouponResponse>(`/coupons/${couponId}/grant`, { clientUserId }).then(r => r.data),
 };
+
+export interface CreateCouponInput {
+  title: string;
+  description: string;
+  rulesText: string;
+  discountType: 0 | 1 | 2 | 3;
+  discountValue: number;
+  codePrefix: string;
+  colorTheme: string;
+  totalLimit: number | null;
+}
 
 export interface CouponItem {
   id: string;

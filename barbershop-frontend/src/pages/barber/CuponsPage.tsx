@@ -4,6 +4,7 @@ import { Ticket, Plus, Trash2, AlertCircle, ChevronDown, Zap } from 'lucide-reac
 import { motion, AnimatePresence } from 'framer-motion';
 import { GlassButton } from '../../components/ui/glass-button';
 import { couponsApi } from '../../api/services';
+import type { CreateCouponInput } from '../../api/services';
 import toast from 'react-hot-toast';
 
 interface GeneratedCoupon {
@@ -105,7 +106,7 @@ export function CuponsPage() {
   };
 
   const createMutation = useMutation({
-    mutationFn: (dto: any) => couponsApi.create(dto),
+    mutationFn: (dto: CreateCouponInput) => couponsApi.create(dto),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['active-coupons'] });
       toast.success('Cupom gerado e ativado com sucesso!');
@@ -125,7 +126,7 @@ export function CuponsPage() {
       return;
     }
 
-    const mapDiscount = (): { discountType: number; discountValue: number } => {
+    const mapDiscount = (): Pick<CreateCouponInput, 'discountType' | 'discountValue'> => {
       if (discountType === 'FREE') return { discountType: 2, discountValue: 0 };
       if (discountType === 'CUSTOM') {
         const num = parseFloat(customValue.replace(/[^\d.]/g, '')) || 0;
