@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ticket, Plus, Trash2, AlertCircle, ChevronDown, Zap } from 'lucide-react';
+import { Ticket, Plus, AlertCircle, ChevronDown, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GlassButton } from '../../components/ui/glass-button';
 import { couponsApi } from '../../api/services';
 import type { CreateCouponInput } from '../../api/services';
 import toast from 'react-hot-toast';
