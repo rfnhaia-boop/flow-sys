@@ -5,6 +5,11 @@ namespace BarberShop.Application.Interfaces;
 public interface IUnitOfWork
 {
     Task<ITransactionScope> BeginTransactionAsync(CancellationToken ct = default);
+
+    // Provider-específico por baixo (Postgres: SQLSTATE 40001/40P01), mas a Application layer só
+    // precisa saber "isso foi uma corrida de verdade entre duas transações?" — mantém a camada
+    // agnóstica de banco (SQLite em dev/teste não tem esse conceito e simplesmente retorna false).
+    bool IsConcurrencyConflict(Exception ex);
 }
 
 public interface ITransactionScope : IAsyncDisposable

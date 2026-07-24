@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { 
   Loader2, TrendingUp, Wallet, Building2, Calendar, Receipt, Users, 
   HandCoins, BarChart2, PieChart as PieIcon, Hourglass, Sparkles, 
-  Target, Percent, Award, ArrowUpRight, Activity, 
+  Target, Percent, Award, ArrowUpRight, Activity,
   CalendarDays, Scissors
 } from 'lucide-react';
 import {

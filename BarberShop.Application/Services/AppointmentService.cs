@@ -4,6 +4,7 @@ using BarberShop.Domain.Common;
 using BarberShop.Domain.Entities;
 using BarberShop.Domain.Enums;
 using BarberShop.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 namespace BarberShop.Application.Services;
 
 public class AppointmentService(
@@ -24,8 +25,23 @@ public class AppointmentService(
     IRepository<ScheduleBlock> scheduleBlockRepo,
     IRepository<BarberStaffMembership> staffMembershipRepo,
     IRepository<AppointmentEvent> appointmentEventRepo,
-    IUnitOfWork unitOfWork) : IAppointmentService
+    IUnitOfWork unitOfWork,
+    ILogger<AppointmentService> logger) : IAppointmentService
 {
+    // Log (nível certo) + rollback + mensagem amigável, sem vazar detalhe de infra pro cliente.
+    // Usado nos catches genéricos de todas as transações Serializable do arquivo.
+    private async Task<InvalidOperationException> HandleTransactionFailureAsync(
+        Exception ex, ITransactionScope transaction, string operacao, string mensagemAmigavel, CancellationToken ct)
+    {
+        if (unitOfWork.IsConcurrencyConflict(ex))
+            logger.LogWarning(ex, "Conflito de concorrência real detectado pelo Postgres em {Operacao} — outra transação venceu a corrida.", operacao);
+        else
+            logger.LogError(ex, "Falha inesperada dentro da transação de {Operacao}.", operacao);
+
+        await transaction.RollbackAsync(ct);
+        return new InvalidOperationException(mensagemAmigavel);
+    }
+
     private async Task<decimal> ResolveServiceCommissionPercentAsync(Guid professionalId, Guid serviceId, decimal fallbackPercent, CancellationToken ct)
     {
         var overrides = await serviceCommissionRepo.FindAsync(o => o.ProfessionalId == professionalId && o.ServiceId == serviceId, ct);
@@ -152,12 +168,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Qualquer outra falha nesse ponto (ex.: conflito de serialização detectado pelo
-                // banco na hora do commit) vira uma mensagem clara em vez de vazar detalhe de infra.
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Horário não disponível — outro agendamento foi criado ao mesmo tempo. Tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "agendamento público (CreateAsync)",
+                    "Horário não disponível — outro agendamento foi criado ao mesmo tempo. Tente novamente.", ct);
             }
         }
 
@@ -335,10 +349,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Profissional já está atendendo outro cliente — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (dono/recepção)",
+                    "Profissional já está atendendo outro cliente — tente novamente.", ct);
             }
         }
 
@@ -421,10 +435,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Você já está atendendo outro cliente — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (profissional)",
+                    "Você já está atendendo outro cliente — tente novamente.", ct);
             }
         }
 
@@ -493,10 +507,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Este profissional já está ocupado — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "troca de profissional (AssignProfessionalAsync)",
+                    "Este profissional já está ocupado — tente novamente.", ct);
             }
         }
 
@@ -651,10 +665,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Profissional já está em atendimento — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "início de atendimento (StartAsync)",
+                    "Profissional já está em atendimento — tente novamente.", ct);
             }
         }
 
@@ -890,10 +904,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Horário não disponível — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "reagendamento (RescheduleAsync)",
+                    "Horário não disponível — tente novamente.", ct);
             }
         }
 
@@ -1260,10 +1274,10 @@ public class AppointmentService(
                 await transaction.RollbackAsync(ct);
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync(ct);
-                throw new InvalidOperationException("Você já está em atendimento — tente novamente.");
+                throw await HandleTransactionFailureAsync(ex, transaction, "início de atendimento (ProfessionalStartAsync)",
+                    "Você já está em atendimento — tente novamente.", ct);
             }
         }
 

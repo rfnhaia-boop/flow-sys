@@ -5,6 +5,7 @@ using BarberShop.Infrastructure.Data;
 using BarberShop.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BarberShop.Tests;
 
@@ -48,7 +49,8 @@ public static class TestFixture
         new BaseRepository<ScheduleBlock>(db),
         new BaseRepository<BarberStaffMembership>(db),
         new BaseRepository<AppointmentEvent>(db),
-        new UnitOfWork(db));
+        new UnitOfWork(db),
+        NullLogger<AppointmentService>.Instance);
 
     // Barbearia com grade geral 08:00-18:00 no dia de teste (um período só), slot de 30min, e um
     // serviço de durationMinutes. Sem profissional nenhum ainda (cada teste adiciona o que precisar).
