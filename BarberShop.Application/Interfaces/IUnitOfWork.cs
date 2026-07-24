@@ -10,6 +10,11 @@ public interface IUnitOfWork
     // precisa saber "isso foi uma corrida de verdade entre duas transações?" — mantém a camada
     // agnóstica de banco (SQLite em dev/teste não tem esse conceito e simplesmente retorna false).
     bool IsConcurrencyConflict(Exception ex);
+
+    // SQLSTATE bruto (ex.: "40001"), quando a exceção (ou algo na cadeia de InnerException)
+    // vier de fato do Postgres — só pra observabilidade/log, null em qualquer outro caso
+    // (incluindo SQLite, que não tem esse conceito).
+    string? GetSqlState(Exception ex);
 }
 
 public interface ITransactionScope : IAsyncDisposable

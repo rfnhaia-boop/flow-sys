@@ -30,13 +30,27 @@ public class AppointmentService(
 {
     // Log (nível certo) + rollback + mensagem amigável, sem vazar detalhe de infra pro cliente.
     // Usado nos catches genéricos de todas as transações Serializable do arquivo.
+    // Log estruturado (nunca em texto livre só) + rollback + mensagem amigável ao cliente.
+    // Campos deliberadamente NÃO logados: qualquer coisa financeira sensível, token, senha,
+    // connection string — só identificadores (Guid) e metadados técnicos da falha em si.
     private async Task<InvalidOperationException> HandleTransactionFailureAsync(
-        Exception ex, ITransactionScope transaction, string operacao, string mensagemAmigavel, CancellationToken ct)
+        Exception ex, ITransactionScope transaction, string operacao, string mensagemAmigavel, CancellationToken ct,
+        Guid? appointmentId = null, Guid? barberProfileId = null, Guid? professionalId = null)
     {
-        if (unitOfWork.IsConcurrencyConflict(ex))
-            logger.LogWarning(ex, "Conflito de concorrência real detectado pelo Postgres em {Operacao} — outra transação venceu a corrida.", operacao);
+        var sqlState = unitOfWork.GetSqlState(ex);
+        var isConcurrencyConflict = unitOfWork.IsConcurrencyConflict(ex);
+
+        // Conflito de concorrência esperado (a proteção lógica ou o próprio Postgres pegaram uma
+        // corrida real) é Warning — faz parte da operação normal do sistema sob carga. Qualquer
+        // outra falha dentro da transação é Error — não deveria acontecer e merece investigação.
+        if (isConcurrencyConflict)
+            logger.LogWarning(ex,
+                "Conflito de concorrência em {Operacao} (rollback executado) — AppointmentId={AppointmentId} BarberProfileId={BarberProfileId} ProfessionalId={ProfessionalId} SqlState={SqlState}",
+                operacao, appointmentId, barberProfileId, professionalId, sqlState);
         else
-            logger.LogError(ex, "Falha inesperada dentro da transação de {Operacao}.", operacao);
+            logger.LogError(ex,
+                "Falha inesperada em {Operacao} (rollback executado) — AppointmentId={AppointmentId} BarberProfileId={BarberProfileId} ProfessionalId={ProfessionalId} SqlState={SqlState}",
+                operacao, appointmentId, barberProfileId, professionalId, sqlState);
 
         await transaction.RollbackAsync(ct);
         return new InvalidOperationException(mensagemAmigavel);
@@ -171,7 +185,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "agendamento público (CreateAsync)",
-                    "Horário não disponível — outro agendamento foi criado ao mesmo tempo. Tente novamente.", ct);
+                    "Horário não disponível — outro agendamento foi criado ao mesmo tempo. Tente novamente.", ct,
+                    barberProfileId: dto.BarberProfileId, professionalId: resolvedProfessionalId);
             }
         }
 
@@ -352,7 +367,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (dono/recepção)",
-                    "Profissional já está atendendo outro cliente — tente novamente.", ct);
+                    "Profissional já está atendendo outro cliente — tente novamente.", ct,
+                    barberProfileId: barber.Id, professionalId: dto.ProfessionalId);
             }
         }
 
@@ -438,7 +454,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (profissional)",
-                    "Você já está atendendo outro cliente — tente novamente.", ct);
+                    "Você já está atendendo outro cliente — tente novamente.", ct,
+                    barberProfileId: barber.Id, professionalId: professional.Id);
             }
         }
 
@@ -510,7 +527,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "troca de profissional (AssignProfessionalAsync)",
-                    "Este profissional já está ocupado — tente novamente.", ct);
+                    "Este profissional já está ocupado — tente novamente.", ct,
+                    appointmentId: appointmentId, barberProfileId: barberProfileId, professionalId: professionalId);
             }
         }
 
@@ -668,7 +686,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "início de atendimento (StartAsync)",
-                    "Profissional já está em atendimento — tente novamente.", ct);
+                    "Profissional já está em atendimento — tente novamente.", ct,
+                    appointmentId: appointmentId, barberProfileId: barberProfileId, professionalId: appointment.ProfessionalId);
             }
         }
 
@@ -907,7 +926,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "reagendamento (RescheduleAsync)",
-                    "Horário não disponível — tente novamente.", ct);
+                    "Horário não disponível — tente novamente.", ct,
+                    appointmentId: appointmentId, barberProfileId: appointment.BarberProfileId, professionalId: appointment.ProfessionalId);
             }
         }
 
@@ -1277,7 +1297,8 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "início de atendimento (ProfessionalStartAsync)",
-                    "Você já está em atendimento — tente novamente.", ct);
+                    "Você já está em atendimento — tente novamente.", ct,
+                    appointmentId: appointmentId, barberProfileId: appointment.BarberProfileId, professionalId: professional.Id);
             }
         }
 

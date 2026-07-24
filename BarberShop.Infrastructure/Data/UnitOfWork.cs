@@ -31,6 +31,16 @@ public class UnitOfWork(AppDbContext db) : IUnitOfWork
         }
         return false;
     }
+
+    public string? GetSqlState(Exception ex)
+    {
+        for (var current = ex; current != null; current = current.InnerException)
+        {
+            if (current is PostgresException pgEx)
+                return pgEx.SqlState;
+        }
+        return null;
+    }
 }
 
 public class EfTransactionScope(IDbContextTransaction transaction) : ITransactionScope
