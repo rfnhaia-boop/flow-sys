@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
   Loader2, TrendingUp, Wallet, Building2, Calendar, Receipt, Users, 
   HandCoins, BarChart2, PieChart as PieIcon, Hourglass, Sparkles, 
-  Target, Percent, Award, ArrowUpRight, HelpCircle, Activity, 
+  Target, Percent, Award, ArrowUpRight, Activity, 
   CalendarDays, Scissors
 } from 'lucide-react';
 import {
@@ -84,7 +84,6 @@ export function GanhosPage() {
 
   // Cálculos de métricas extras
   const totalServices = earnings?.count ?? 0;
-  const avgTicket = totalServices > 0 ? (earnings?.totalServiceRevenue ?? 0) / totalServices : 0;
   
   let bestDayLabel = '—';
   let bestDayRevenue = 0;
