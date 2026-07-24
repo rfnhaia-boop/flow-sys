@@ -10,10 +10,13 @@ export function clearAuthTokens() {
 // Entrega 3, Bloco 4.24 — o middleware global agora devolve { message, code } pra exceções não
 // tratadas por um controller; endpoints com try/catch próprio ainda devolvem string simples.
 // Essa função lê os dois formatos sem quebrar nenhum dos dois.
-export function getErrorMessage(err: any, fallback: string): string {
-  const data = err?.response?.data;
+export function getErrorMessage(err: unknown, fallback: string): string {
+  const data = typeof err === 'object' && err !== null && 'response' in err
+    && typeof err.response === 'object' && err.response !== null && 'data' in err.response
+    ? err.response.data
+    : undefined;
   if (typeof data === 'string' && data) return data;
-  if (data?.message) return data.message;
+  if (typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string') return data.message;
   return fallback;
 }
 
