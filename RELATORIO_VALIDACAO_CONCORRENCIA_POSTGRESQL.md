@@ -97,4 +97,24 @@ Todos os 4 cenários usam `Barrier(2)` pra sincronizar o início das chamadas e 
 
 ## Commit
 
-Sugestão de commit separado pra esta entrega, cobrindo as 5 migrations novas, `IUnitOfWork`/`UnitOfWork`, o refino de logging em `AppointmentService`, a fixture Postgres e os 4 novos testes de concorrência — a ser criado e informado (hash, arquivos, testes, resultado) após sua confirmação de que o relatório está de acordo.
+**Hash:** `4f20b5c83d42793d687200a28a01ee59f7fb6d3b`
+**Mensagem:** `test: validate operational concurrency on PostgreSQL`
+
+**Arquivos alterados (14):**
+- `BarberShop.Application/BarberShop.Application.csproj`
+- `BarberShop.Application/Interfaces/IUnitOfWork.cs`
+- `BarberShop.Application/Services/AppointmentService.cs`
+- `BarberShop.Infrastructure/Data/UnitOfWork.cs`
+- `BarberShop.Infrastructure/Migrations/20260723200000_FixBooleanColumnsForPostgres.cs` (novo)
+- `BarberShop.Infrastructure/Migrations/20260723200001_AddMissingBooleanColumns.cs` (novo)
+- `BarberShop.Infrastructure/Migrations/20260723200002_FixGuidColumnsForPostgres.cs` (novo)
+- `BarberShop.Infrastructure/Migrations/20260723200003_FixDateTimeAndDecimalColumnsForPostgres.cs` (novo)
+- `BarberShop.Infrastructure/Migrations/20260723200004_FixTimeSpanColumnsForPostgres.cs` (novo)
+- `BarberShop.Tests/AppointmentPostgresConcurrencyTests.cs` (novo)
+- `BarberShop.Tests/BarberShop.Tests.csproj`
+- `BarberShop.Tests/PostgresConcurrencyFixture.cs` (novo)
+- `BarberShop.Tests/TestFixture.cs`
+- `RELATORIO_VALIDACAO_CONCORRENCIA_POSTGRESQL.md` (novo)
+
+**Testes executados:** 101/101 aprovados (97 pré-existentes + 4 novos de concorrência real em Postgres).
+**Resultado final:** commit isolado, sem misturar com os 2 arquivos de frontend que apareceram modificados no working tree por outro processo durante esta sessão (não tocados, não commitados por mim).
