@@ -1,5 +1,7 @@
 import { api } from './client';
+import axios from 'axios';
 import type { AuthResponse, BarberProfile, BarberPhoto, BarberSummary, Appointment, Post, Review, TimeSlot, Dashboard, AvailabilityDay, SetAvailabilityDay, DayOff, CreateDayOff, ScheduleBlock, CreateScheduleBlock } from '../types';
+import type { ClosedOperationalJourney, OperationalCashMovement, OperationalCashMovementType, OperationalJourney, OperationalJourneySummary } from '../types/operationalJourney';
 
 // Disponibilidade (Entrega 3, Bloco 1) — grade geral da barbearia e individual por profissional,
 // mesmo formato pros dois (múltiplos períodos por dia).
@@ -177,6 +179,25 @@ export const couponsApi = {
   generateRandom: () => api.post<RedeemCouponResponse>('/coupons/generate').then(r => r.data),
   grant: (couponId: string, clientUserId: string) =>
     api.post<RedeemCouponResponse>(`/coupons/${couponId}/grant`, { clientUserId }).then(r => r.data),
+};
+
+export const operationalJourneyApi = {
+  async getCurrent(): Promise<OperationalJourney | null> {
+    try {
+      return (await api.get<OperationalJourney>('/operational-journeys/current')).data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+      throw error;
+    }
+  },
+  open: (data: { openingCashAmount: number; openingNotes?: string }) =>
+    api.post<OperationalJourney>('/operational-journeys/open', data).then(r => r.data),
+  getSummary: () => api.get<OperationalJourneySummary>('/operational-journeys/current/summary').then(r => r.data),
+  getCashMovements: () => api.get<OperationalCashMovement[]>('/operational-journeys/current/cash-movements').then(r => r.data),
+  createCashMovement: (data: { type: OperationalCashMovementType; amount: number; description: string }) =>
+    api.post<OperationalCashMovement>('/operational-journeys/current/cash-movements', data).then(r => r.data),
+  close: (data: { countedCashAmount: number; closingNotes?: string; closingJustification?: string }) =>
+    api.post<ClosedOperationalJourney>('/operational-journeys/current/close', data).then(r => r.data),
 };
 
 export interface CreateCouponInput {

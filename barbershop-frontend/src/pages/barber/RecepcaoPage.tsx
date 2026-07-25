@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
   UserPlus, Clock, PhoneCall, PlayCircle, UserX, XCircle, CalendarClock,
-  UserCog, CheckCircle2, X, AlertTriangle, RefreshCw,
+  UserCog, CheckCircle2, X, AlertTriangle, RefreshCw, Landmark,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { appointmentsApi, staffApi } from '../../api/services';
@@ -107,6 +108,12 @@ export function RecepcaoPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              to="/recepcao/central"
+              className="flex items-center gap-2 text-xs font-black uppercase tracking-wider px-4 py-3 rounded-xl transition-all text-[#82BFFF] bg-[#4D9EFF]/10 border border-[#4D9EFF]/25 hover:bg-[#4D9EFF]/20"
+            >
+              <Landmark size={15} className="stroke-[2.5]" /> Central
+            </Link>
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
