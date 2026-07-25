@@ -1,4 +1,5 @@
 using BarberShop.Application.DTOs;
+using BarberShop.Application.Interfaces;
 using BarberShop.Domain.Entities;
 using BarberShop.Domain.Enums;
 using BarberShop.Domain.Interfaces;
@@ -8,7 +9,8 @@ namespace BarberShop.Application.OperationalJourneys;
 public sealed class OperationalCashMovementHandler(
     IOperationalJourneyAccessResolver accessResolver,
     IOperationalJourneyRepository journeyRepository,
-    IRepository<OperationalCashMovement> movementRepository) : IOperationalCashMovementHandler
+    IRepository<OperationalCashMovement> movementRepository,
+    IUnitOfWork unitOfWork) : IOperationalCashMovementHandler
 {
     public async Task<IReadOnlyList<OperationalCashMovementDto>> GetCurrentAsync(GetOperationalCashMovementsQuery query, CancellationToken ct = default)
     {
@@ -20,12 +22,32 @@ public sealed class OperationalCashMovementHandler(
     public async Task<OperationalCashMovementDto> CreateAsync(CreateOperationalCashMovementCommand command, CancellationToken ct = default)
     {
         var type = CreateOperationalCashMovementValidator.Validate(command);
-        var journey = await GetActiveJourneyAsync(command.ActingUserId, ct);
-        var movement = OperationalCashMovement.Create(journey.Id, type, command.Amount, command.Description, command.ActingUserId);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        try
+        {
+            var journey = await GetActiveJourneyAsync(command.ActingUserId, ct);
+            var movement = OperationalCashMovement.Create(journey.Id, type, command.Amount, command.Description, command.ActingUserId);
 
-        await movementRepository.AddAsync(movement, ct);
-        await movementRepository.SaveChangesAsync(ct);
-        return Map(movement);
+            await movementRepository.AddAsync(movement, ct);
+            await movementRepository.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Map(movement);
+        }
+        catch (OperationalJourneyNotFoundException)
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
+        catch (Exception exception) when (unitOfWork.IsConcurrencyConflict(exception) || unitOfWork.GetSqlState(exception) == "23505")
+        {
+            await transaction.RollbackAsync(ct);
+            throw new OperationalJourneyConcurrencyException();
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
     }
 
     private async Task<OperationalJourney> GetActiveJourneyAsync(Guid actingUserId, CancellationToken ct)

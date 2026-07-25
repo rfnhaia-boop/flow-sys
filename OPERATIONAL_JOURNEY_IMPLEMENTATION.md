@@ -1,4 +1,4 @@
-# Jornada Operacional — contrato de backend
+# Jornada Operacional — implementação congelada para MVP
 
 ## Estados e acesso
 
@@ -18,8 +18,14 @@ O fechamento calcula o valor oficial exclusivamente como `openingCashAmount + en
 
 Após o fechamento são gravados status, data e usuário de fechamento, caixa esperado, contado, diferença, observações e justificativa. A operação é transacional. Uma tentativa posterior retorna `409 OPERATIONAL_JOURNEY_ALREADY_ENDED`; conflitos transacionais retornam `409 OPERATIONAL_JOURNEY_CONCURRENCY_CONFLICT`. Não há alteração, novo movimento ou reabertura de uma jornada encerrada.
 
-## Persistência e responsabilidades pendentes
+## Arquitetura e garantias
 
-O índice parcial PostgreSQL garante uma única jornada `Active` por barbearia. Os movimentos são consultados ordenadamente e o fechamento persiste os valores finais como trilha de auditoria.
+As regras ficam no domínio; handlers coordenam autorização, validação e transações; o controller apenas converte o resultado em HTTP. O índice parcial PostgreSQL garante uma única jornada `Active` por barbearia. Os movimentos são consultados ordenadamente e o fechamento persiste os valores finais como trilha de auditoria.
 
-Ainda é necessário validar os cenários concorrentes contra PostgreSQL/Docker real no ambiente de integração. A integração de interface permanece fora deste contrato: o frontend deve chamar os endpoints e derivar o estado fechado do `404` da consulta atual.
+O lançamento de movimentos agora é transacional junto com a leitura da jornada ativa. Em concorrência com o encerramento, a operação conflituosa é desfeita e retorna `409 OPERATIONAL_JOURNEY_CONCURRENCY_CONFLICT`; não deve persistir movimento após o fechamento.
+
+## Integração e pendências reais
+
+A Central Operacional não está presente no frontend acessível neste repositório: a busca não encontrou `OperationLifecycleOverlay`, `EndOperationModal`, `useOperationalJourney`, `useOperationalState`, serviços/mocks de jornada ou o texto “Central Operacional”. Portanto, nenhuma tela, mock ou arquitetura paralela foi criada.
+
+Ainda é necessário validar os cenários concorrentes contra PostgreSQL/Docker real no ambiente de integração. O contrato definitivo está em `OPERATIONAL_JOURNEY_API_CONTRACT.md`. Para o MVP, ficam congelados entidades, migration, endpoints, DTOs, enums, permissões, cálculos e códigos de erro. ADJUSTMENT, múltiplos caixas, turnos, histórico avançado, relatórios, exportações, métodos de pagamento e WebSocket permanecem backlog futuro.

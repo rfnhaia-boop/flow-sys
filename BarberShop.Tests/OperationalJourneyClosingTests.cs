@@ -18,7 +18,7 @@ public class OperationalJourneyClosingTests
         return (
             new OpenOperationalJourneyHandler(access, journeys, new UnitOfWork(db)),
             new CloseOperationalJourneyHandler(access, journeys, new UnitOfWork(db)),
-            new OperationalCashMovementHandler(access, journeys, new BaseRepository<OperationalCashMovement>(db)));
+            new OperationalCashMovementHandler(access, journeys, new BaseRepository<OperationalCashMovement>(db), new UnitOfWork(db)));
     }
 
     [Fact]

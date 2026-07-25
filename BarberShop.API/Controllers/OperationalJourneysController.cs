@@ -150,5 +150,9 @@ public class OperationalJourneysController(
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Você não tem permissão para operar esta jornada.", code = "OPERATIONAL_JOURNEY_FORBIDDEN" });
         }
+        catch (OperationalJourneyConcurrencyException exception)
+        {
+            return Conflict(new { message = exception.Message, code = "OPERATIONAL_JOURNEY_CONCURRENCY_CONFLICT" });
+        }
     }
 }
