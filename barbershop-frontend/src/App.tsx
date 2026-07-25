@@ -41,7 +41,6 @@ import { AdminPanelPage } from './pages/admin/AdminPanelPage';
 import { LojaCheckoutPage } from './pages/LojaCheckoutPage';
 import { PlanosPage } from './pages/PlanosPage';
 import { RecepcaoPage } from './pages/barber/RecepcaoPage';
-import { CentralOperacionalPage } from './pages/barber/CentralOperacionalPage';
 import type { ReactNode } from 'react';
 import { homeForRole } from './utils/authNavigation';
 
@@ -124,7 +123,6 @@ function AppRoutes() {
         <Route path="/meus-ganhos" element={<ProtectedRoute role="Professional"><Layout><GanhosPage /></Layout></ProtectedRoute>} />
         <Route path="/conexoes"      element={<ProtectedRoute role="Barber"><Layout><ConexoesPage /></Layout></ProtectedRoute>} />
         <Route path="/recepcao"      element={<ProtectedRoute role={['Barber', 'Receptionist']}><Layout><RecepcaoPage /></Layout></ProtectedRoute>} />
-        <Route path="/recepcao/central" element={<ProtectedRoute role={['Barber', 'Receptionist']}><Layout><CentralOperacionalPage /></Layout></ProtectedRoute>} />
 
         {/* Comum autenticado */}
         <Route path="/profile" element={<ProtectedRoute><Layout><ProfilePage /></Layout></ProtectedRoute>} />
