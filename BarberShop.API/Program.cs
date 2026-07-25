@@ -195,6 +195,7 @@ builder.Services.AddScoped<ICouponService, CouponService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IOperationalJourneyAccessResolver, OperationalJourneyAccessResolver>();
 builder.Services.AddScoped<IOpenOperationalJourneyHandler, OpenOperationalJourneyHandler>();
+builder.Services.AddScoped<ICloseOperationalJourneyHandler, CloseOperationalJourneyHandler>();
 builder.Services.AddScoped<IGetCurrentOperationalJourneyHandler, GetCurrentOperationalJourneyHandler>();
 builder.Services.AddScoped<IOperationalCashMovementHandler, OperationalCashMovementHandler>();
 builder.Services.AddScoped<IOperationalJourneySummaryService, OperationalJourneySummaryService>();

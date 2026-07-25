@@ -39,6 +39,37 @@ public class OperationalJourney : BaseEntity
         };
     }
 
+    public void Close(
+        Guid closedByUserId,
+        decimal expectedCashAmount,
+        decimal countedCashAmount,
+        string? closingNotes,
+        string? closingJustification)
+    {
+        if (Status != OperationalJourneyStatus.Active)
+            throw new InvalidOperationException("A jornada operacional já está encerrada.");
+        if (countedCashAmount < 0)
+            throw new ArgumentOutOfRangeException(nameof(countedCashAmount), "O caixa contado não pode ser negativo.");
+
+        var expected = decimal.Round(expectedCashAmount, 2, MidpointRounding.AwayFromZero);
+        var counted = decimal.Round(countedCashAmount, 2, MidpointRounding.AwayFromZero);
+        var difference = decimal.Round(counted - expected, 2, MidpointRounding.AwayFromZero);
+        var justification = NormalizeNotes(closingJustification);
+
+        if (difference != 0 && justification is null)
+            throw new ArgumentException("A justificativa é obrigatória quando houver diferença de caixa.", nameof(closingJustification));
+
+        Status = OperationalJourneyStatus.Ended;
+        ClosedAt = DateTime.UtcNow;
+        ClosedByUserId = closedByUserId;
+        ExpectedCashAmount = expected;
+        CountedCashAmount = counted;
+        CashDifference = difference;
+        ClosingNotes = NormalizeNotes(closingNotes);
+        ClosingJustification = justification;
+        SetUpdated();
+    }
+
     private static string? NormalizeNotes(string? notes)
         => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 }

@@ -5,6 +5,8 @@ namespace BarberShop.Application.OperationalJourneys;
 
 public record OpenOperationalJourneyCommand(Guid ActingUserId, decimal OpeningCashAmount, string? OpeningNotes);
 
+public record CloseOperationalJourneyCommand(Guid ActingUserId, decimal CountedCashAmount, string? ClosingNotes, string? ClosingJustification);
+
 public record GetCurrentOperationalJourneyQuery(Guid ActingUserId);
 
 public record GetOperationalJourneySummaryQuery(Guid ActingUserId);
@@ -28,6 +30,26 @@ public sealed class OperationalJourneyForbiddenException : UnauthorizedAccessExc
 public sealed class OperationalJourneyNotFoundException : KeyNotFoundException
 {
     public OperationalJourneyNotFoundException() : base("Nenhuma jornada operacional ativa foi encontrada.") { }
+}
+
+public sealed class OperationalJourneyAlreadyEndedException : InvalidOperationException
+{
+    public OperationalJourneyAlreadyEndedException() : base("A jornada operacional já está encerrada.") { }
+}
+
+public sealed class OperationalJourneyConcurrencyException : InvalidOperationException
+{
+    public OperationalJourneyConcurrencyException() : base("A jornada foi alterada por outra operação. Atualize e tente novamente.") { }
+}
+
+public sealed class InvalidCountedCashAmountException : ArgumentException
+{
+    public InvalidCountedCashAmountException() : base("O caixa contado não pode ser negativo.") { }
+}
+
+public sealed class CashDifferenceJustificationRequiredException : ArgumentException
+{
+    public CashDifferenceJustificationRequiredException() : base("A justificativa é obrigatória quando houver diferença de caixa.") { }
 }
 
 public static class OpenOperationalJourneyValidator
@@ -58,6 +80,19 @@ public static class CreateOperationalCashMovementValidator
     }
 }
 
+public static class CloseOperationalJourneyValidator
+{
+    public static void Validate(CloseOperationalJourneyCommand command)
+    {
+        if (command.CountedCashAmount < 0)
+            throw new InvalidCountedCashAmountException();
+        if (command.ClosingNotes?.Length > 1000)
+            throw new OperationalJourneyValidationException("As observações de fechamento podem ter no máximo 1000 caracteres.");
+        if (command.ClosingJustification?.Length > 1000)
+            throw new OperationalJourneyValidationException("A justificativa de fechamento pode ter no máximo 1000 caracteres.");
+    }
+}
+
 public interface IOperationalJourneyAccessResolver
 {
     Task<Guid> ResolveBarberProfileIdAsync(Guid actingUserId, CancellationToken ct = default);
@@ -66,6 +101,11 @@ public interface IOperationalJourneyAccessResolver
 public interface IOpenOperationalJourneyHandler
 {
     Task<OperationalJourneyDto> HandleAsync(OpenOperationalJourneyCommand command, CancellationToken ct = default);
+}
+
+public interface ICloseOperationalJourneyHandler
+{
+    Task<ClosedOperationalJourneyDto> HandleAsync(CloseOperationalJourneyCommand command, CancellationToken ct = default);
 }
 
 public interface IGetCurrentOperationalJourneyHandler

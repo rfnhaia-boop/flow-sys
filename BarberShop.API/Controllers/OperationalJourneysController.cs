@@ -12,6 +12,7 @@ namespace BarberShop.API.Controllers;
 public class OperationalJourneysController(
     IGetCurrentOperationalJourneyHandler getCurrentHandler,
     IOpenOperationalJourneyHandler openHandler,
+    ICloseOperationalJourneyHandler closeHandler,
     IOperationalCashMovementHandler cashMovementHandler,
     IOperationalJourneySummaryService summaryService) : ControllerBase
 {
@@ -53,6 +54,44 @@ public class OperationalJourneysController(
         catch (OperationalJourneyAlreadyActiveException)
         {
             return Conflict(new { message = "Já existe uma jornada operacional ativa para esta barbearia.", code = "OPERATIONAL_JOURNEY_ALREADY_ACTIVE" });
+        }
+    }
+
+    [HttpPost("current/close")]
+    public async Task<ActionResult<ClosedOperationalJourneyDto>> Close([FromBody] CloseOperationalJourneyRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await closeHandler.HandleAsync(
+                new CloseOperationalJourneyCommand(UserId, request.CountedCashAmount, request.ClosingNotes, request.ClosingJustification), ct));
+        }
+        catch (InvalidCountedCashAmountException exception)
+        {
+            return BadRequest(new { message = exception.Message, code = "INVALID_COUNTED_CASH_AMOUNT" });
+        }
+        catch (CashDifferenceJustificationRequiredException exception)
+        {
+            return BadRequest(new { message = exception.Message, code = "CASH_DIFFERENCE_JUSTIFICATION_REQUIRED" });
+        }
+        catch (OperationalJourneyValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message, code = "INVALID_OPERATIONAL_JOURNEY_CLOSING" });
+        }
+        catch (OperationalJourneyForbiddenException)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Você não tem permissão para operar esta jornada.", code = "OPERATIONAL_JOURNEY_FORBIDDEN" });
+        }
+        catch (OperationalJourneyNotFoundException)
+        {
+            return NotFound(new { message = "Nenhuma jornada operacional ativa foi encontrada.", code = "OPERATIONAL_JOURNEY_NOT_FOUND" });
+        }
+        catch (OperationalJourneyAlreadyEndedException exception)
+        {
+            return Conflict(new { message = exception.Message, code = "OPERATIONAL_JOURNEY_ALREADY_ENDED" });
+        }
+        catch (OperationalJourneyConcurrencyException exception)
+        {
+            return Conflict(new { message = exception.Message, code = "OPERATIONAL_JOURNEY_CONCURRENCY_CONFLICT" });
         }
     }
 

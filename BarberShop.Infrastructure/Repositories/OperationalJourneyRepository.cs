@@ -15,6 +15,12 @@ public class OperationalJourneyRepository(AppDbContext db) : BaseRepository<Oper
                 journey => journey.BarberProfileId == barberProfileId && journey.Status == OperationalJourneyStatus.Active,
                 ct);
 
+    public async Task<OperationalJourney?> GetMostRecentByBarberProfileIdAsync(Guid barberProfileId, CancellationToken ct = default)
+        => await Set
+            .Where(journey => journey.BarberProfileId == barberProfileId)
+            .OrderByDescending(journey => journey.OpenedAt)
+            .FirstOrDefaultAsync(ct);
+
     public async Task<IEnumerable<OperationalCashMovement>> GetCashMovementsAsync(Guid operationalJourneyId, CancellationToken ct = default)
         => await Db.OperationalCashMovements
             .Where(movement => movement.OperationalJourneyId == operationalJourneyId)

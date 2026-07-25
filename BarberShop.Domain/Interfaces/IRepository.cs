@@ -51,5 +51,6 @@ public interface IAppointmentRepository : IRepository<Domain.Entities.Appointmen
 public interface IOperationalJourneyRepository : IRepository<Domain.Entities.OperationalJourney>
 {
     Task<Domain.Entities.OperationalJourney?> GetActiveByBarberProfileIdAsync(Guid barberProfileId, CancellationToken ct = default);
+    Task<Domain.Entities.OperationalJourney?> GetMostRecentByBarberProfileIdAsync(Guid barberProfileId, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.OperationalCashMovement>> GetCashMovementsAsync(Guid operationalJourneyId, CancellationToken ct = default);
 }

@@ -2,6 +2,8 @@ namespace BarberShop.Application.DTOs;
 
 public record OpenOperationalJourneyRequest(decimal OpeningCashAmount, string? OpeningNotes);
 
+public record CloseOperationalJourneyRequest(decimal CountedCashAmount, string? ClosingNotes, string? ClosingJustification);
+
 public record OperationalJourneyDto(
     Guid Id,
     Guid BarberProfileId,
@@ -10,6 +12,21 @@ public record OperationalJourneyDto(
     Guid OpenedByUserId,
     decimal OpeningCashAmount,
     string? OpeningNotes);
+
+public record ClosedOperationalJourneyDto(
+    Guid Id,
+    Guid BarberProfileId,
+    string Status,
+    DateTime OpenedAt,
+    Guid OpenedByUserId,
+    decimal OpeningCashAmount,
+    DateTime ClosedAt,
+    Guid ClosedByUserId,
+    decimal ExpectedCashAmount,
+    decimal CountedCashAmount,
+    decimal CashDifference,
+    string? ClosingNotes,
+    string? ClosingJustification);
 
 public record CreateOperationalCashMovementRequest(string Type, decimal Amount, string Description);
 
