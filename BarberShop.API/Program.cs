@@ -1,5 +1,6 @@
 using BarberShop.Application.Interfaces;
 using BarberShop.Application.Services;
+using BarberShop.Application.OperationalJourneys;
 using BarberShop.Domain.Entities;
 using BarberShop.Domain.Interfaces;
 using BarberShop.Infrastructure.Data;
@@ -191,6 +192,9 @@ builder.Services.AddScoped<IDayOffService, DayOffService>();
 builder.Services.AddScoped<IScheduleBlockService, ScheduleBlockService>();
 builder.Services.AddScoped<ICouponService, CouponService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IOperationalJourneyAccessResolver, OperationalJourneyAccessResolver>();
+builder.Services.AddScoped<IOpenOperationalJourneyHandler, OpenOperationalJourneyHandler>();
+builder.Services.AddScoped<IGetCurrentOperationalJourneyHandler, GetCurrentOperationalJourneyHandler>();
 builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>();
 builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
