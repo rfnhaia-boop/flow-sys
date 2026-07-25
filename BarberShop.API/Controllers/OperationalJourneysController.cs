@@ -11,7 +11,9 @@ namespace BarberShop.API.Controllers;
 [Authorize(Roles = "Barber,Receptionist")]
 public class OperationalJourneysController(
     IGetCurrentOperationalJourneyHandler getCurrentHandler,
-    IOpenOperationalJourneyHandler openHandler) : ControllerBase
+    IOpenOperationalJourneyHandler openHandler,
+    IOperationalCashMovementHandler cashMovementHandler,
+    IOperationalJourneySummaryService summaryService) : ControllerBase
 {
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -51,6 +53,63 @@ public class OperationalJourneysController(
         catch (OperationalJourneyAlreadyActiveException)
         {
             return Conflict(new { message = "Já existe uma jornada operacional ativa para esta barbearia.", code = "OPERATIONAL_JOURNEY_ALREADY_ACTIVE" });
+        }
+    }
+
+    [HttpGet("current/summary")]
+    public async Task<ActionResult<OperationalJourneySummaryDto>> GetSummary(CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await summaryService.GetCurrentAsync(new GetOperationalJourneySummaryQuery(UserId), ct));
+        }
+        catch (OperationalJourneyNotFoundException)
+        {
+            return NotFound(new { message = "Nenhuma jornada operacional ativa foi encontrada.", code = "OPERATIONAL_JOURNEY_NOT_FOUND" });
+        }
+        catch (OperationalJourneyForbiddenException)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Você não tem permissão para operar esta jornada.", code = "OPERATIONAL_JOURNEY_FORBIDDEN" });
+        }
+    }
+
+    [HttpGet("current/cash-movements")]
+    public async Task<ActionResult<IReadOnlyList<OperationalCashMovementDto>>> GetCashMovements(CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await cashMovementHandler.GetCurrentAsync(new GetOperationalCashMovementsQuery(UserId), ct));
+        }
+        catch (OperationalJourneyNotFoundException)
+        {
+            return NotFound(new { message = "Nenhuma jornada operacional ativa foi encontrada.", code = "OPERATIONAL_JOURNEY_NOT_FOUND" });
+        }
+        catch (OperationalJourneyForbiddenException)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Você não tem permissão para operar esta jornada.", code = "OPERATIONAL_JOURNEY_FORBIDDEN" });
+        }
+    }
+
+    [HttpPost("current/cash-movements")]
+    public async Task<ActionResult<OperationalCashMovementDto>> CreateCashMovement([FromBody] CreateOperationalCashMovementRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var movement = await cashMovementHandler.CreateAsync(
+                new CreateOperationalCashMovementCommand(UserId, request.Type, request.Amount, request.Description), ct);
+            return Ok(movement);
+        }
+        catch (OperationalJourneyValidationException exception)
+        {
+            return BadRequest(new { message = exception.Message, code = "INVALID_CASH_MOVEMENT" });
+        }
+        catch (OperationalJourneyNotFoundException)
+        {
+            return NotFound(new { message = "Nenhuma jornada operacional ativa foi encontrada.", code = "OPERATIONAL_JOURNEY_NOT_FOUND" });
+        }
+        catch (OperationalJourneyForbiddenException)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Você não tem permissão para operar esta jornada.", code = "OPERATIONAL_JOURNEY_FORBIDDEN" });
         }
     }
 }

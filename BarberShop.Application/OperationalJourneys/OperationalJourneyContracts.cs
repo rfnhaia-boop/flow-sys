@@ -1,10 +1,17 @@
 using BarberShop.Application.DTOs;
+using BarberShop.Domain.Enums;
 
 namespace BarberShop.Application.OperationalJourneys;
 
 public record OpenOperationalJourneyCommand(Guid ActingUserId, decimal OpeningCashAmount, string? OpeningNotes);
 
 public record GetCurrentOperationalJourneyQuery(Guid ActingUserId);
+
+public record GetOperationalJourneySummaryQuery(Guid ActingUserId);
+
+public record GetOperationalCashMovementsQuery(Guid ActingUserId);
+
+public record CreateOperationalCashMovementCommand(Guid ActingUserId, string Type, decimal Amount, string Description);
 
 public sealed class OperationalJourneyValidationException(string message) : ArgumentException(message);
 
@@ -18,6 +25,11 @@ public sealed class OperationalJourneyForbiddenException : UnauthorizedAccessExc
     public OperationalJourneyForbiddenException() : base("Você não tem permissão para operar esta jornada.") { }
 }
 
+public sealed class OperationalJourneyNotFoundException : KeyNotFoundException
+{
+    public OperationalJourneyNotFoundException() : base("Nenhuma jornada operacional ativa foi encontrada.") { }
+}
+
 public static class OpenOperationalJourneyValidator
 {
     public static void Validate(OpenOperationalJourneyCommand command)
@@ -26,6 +38,23 @@ public static class OpenOperationalJourneyValidator
             throw new OperationalJourneyValidationException("O caixa de abertura não pode ser negativo.");
         if (command.OpeningNotes?.Length > 1000)
             throw new OperationalJourneyValidationException("As observações de abertura podem ter no máximo 1000 caracteres.");
+    }
+}
+
+public static class CreateOperationalCashMovementValidator
+{
+    public static OperationalCashMovementType Validate(CreateOperationalCashMovementCommand command)
+    {
+        if (command.Amount <= 0)
+            throw new OperationalJourneyValidationException("O valor do movimento deve ser maior que zero.");
+        if (string.IsNullOrWhiteSpace(command.Description))
+            throw new OperationalJourneyValidationException("A descrição do movimento é obrigatória.");
+        if (command.Description.Trim().Length > 500)
+            throw new OperationalJourneyValidationException("A descrição do movimento pode ter no máximo 500 caracteres.");
+        if (!Enum.TryParse<OperationalCashMovementType>(command.Type, true, out var type) ||
+            type is not (OperationalCashMovementType.Entry or OperationalCashMovementType.Withdrawal))
+            throw new OperationalJourneyValidationException("O tipo do movimento deve ser ENTRY ou WITHDRAWAL.");
+        return type;
     }
 }
 
@@ -42,4 +71,15 @@ public interface IOpenOperationalJourneyHandler
 public interface IGetCurrentOperationalJourneyHandler
 {
     Task<OperationalJourneyDto?> HandleAsync(GetCurrentOperationalJourneyQuery query, CancellationToken ct = default);
+}
+
+public interface IOperationalJourneySummaryService
+{
+    Task<OperationalJourneySummaryDto> GetCurrentAsync(GetOperationalJourneySummaryQuery query, CancellationToken ct = default);
+}
+
+public interface IOperationalCashMovementHandler
+{
+    Task<IReadOnlyList<OperationalCashMovementDto>> GetCurrentAsync(GetOperationalCashMovementsQuery query, CancellationToken ct = default);
+    Task<OperationalCashMovementDto> CreateAsync(CreateOperationalCashMovementCommand command, CancellationToken ct = default);
 }

@@ -14,4 +14,11 @@ public class OperationalJourneyRepository(AppDbContext db) : BaseRepository<Oper
             .SingleOrDefaultAsync(
                 journey => journey.BarberProfileId == barberProfileId && journey.Status == OperationalJourneyStatus.Active,
                 ct);
+
+    public async Task<IEnumerable<OperationalCashMovement>> GetCashMovementsAsync(Guid operationalJourneyId, CancellationToken ct = default)
+        => await Db.OperationalCashMovements
+            .Where(movement => movement.OperationalJourneyId == operationalJourneyId)
+            .OrderBy(movement => movement.CreatedAt)
+            .ThenBy(movement => movement.Id)
+            .ToListAsync(ct);
 }

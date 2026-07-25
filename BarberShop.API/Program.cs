@@ -180,6 +180,7 @@ builder.Services.AddScoped<IRepository<Professional>, BaseRepository<Professiona
 builder.Services.AddScoped<IRepository<ProfessionalServiceCommission>, BaseRepository<ProfessionalServiceCommission>>();
 builder.Services.AddScoped<IRepository<BarberStaffMembership>, BaseRepository<BarberStaffMembership>>();
 builder.Services.AddScoped<IRepository<AppointmentEvent>, BaseRepository<AppointmentEvent>>();
+builder.Services.AddScoped<IRepository<OperationalCashMovement>, BaseRepository<OperationalCashMovement>>();
 builder.Services.AddScoped<IOperationalJourneyRepository, OperationalJourneyRepository>();
 
 // Services
@@ -195,6 +196,8 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IOperationalJourneyAccessResolver, OperationalJourneyAccessResolver>();
 builder.Services.AddScoped<IOpenOperationalJourneyHandler, OpenOperationalJourneyHandler>();
 builder.Services.AddScoped<IGetCurrentOperationalJourneyHandler, GetCurrentOperationalJourneyHandler>();
+builder.Services.AddScoped<IOperationalCashMovementHandler, OperationalCashMovementHandler>();
+builder.Services.AddScoped<IOperationalJourneySummaryService, OperationalJourneySummaryService>();
 builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>();
 builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();

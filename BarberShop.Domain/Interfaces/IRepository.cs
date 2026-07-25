@@ -45,9 +45,11 @@ public interface IAppointmentRepository : IRepository<Domain.Entities.Appointmen
     // atendimento, troca/reagendamento pra "agora") — nunca pra checar disponibilidade futura.
     Task<bool> HasActiveAttendanceAsync(Guid barberProfileId, Guid professionalId, Guid? excludeId = null, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetPendingRemindersAsync(CancellationToken ct = default);
+    Task<IEnumerable<Domain.Entities.Appointment>> GetForOperationalSummaryAsync(Guid barberProfileId, DateTime openedAt, DateTime until, CancellationToken ct = default);
 }
 
 public interface IOperationalJourneyRepository : IRepository<Domain.Entities.OperationalJourney>
 {
     Task<Domain.Entities.OperationalJourney?> GetActiveByBarberProfileIdAsync(Guid barberProfileId, CancellationToken ct = default);
+    Task<IEnumerable<Domain.Entities.OperationalCashMovement>> GetCashMovementsAsync(Guid operationalJourneyId, CancellationToken ct = default);
 }

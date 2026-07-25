@@ -102,4 +102,15 @@ public class AppointmentRepository(AppDbContext db) : BaseRepository<Appointment
                         !a.ReminderSent)
             .ToListAsync(ct);
     }
+
+    public async Task<IEnumerable<Appointment>> GetForOperationalSummaryAsync(Guid barberProfileId, DateTime openedAt, DateTime until, CancellationToken ct = default)
+        => await Db.Appointments
+            .Include(a => a.ClientProfile).ThenInclude(c => c.User)
+            .Include(a => a.Service)
+            .Include(a => a.Professional)
+            .Where(a => a.BarberProfileId == barberProfileId &&
+                ((a.ScheduledAt >= openedAt && a.ScheduledAt <= until) ||
+                 (a.CompletedAt != null && a.CompletedAt >= openedAt && a.CompletedAt <= until) ||
+                 a.Status == AppointmentStatus.InProgress))
+            .ToListAsync(ct);
 }

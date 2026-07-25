@@ -10,3 +10,28 @@ public record OperationalJourneyDto(
     Guid OpenedByUserId,
     decimal OpeningCashAmount,
     string? OpeningNotes);
+
+public record CreateOperationalCashMovementRequest(string Type, decimal Amount, string Description);
+
+public record OperationalCashMovementDto(
+    Guid Id,
+    Guid OperationalJourneyId,
+    string Type,
+    decimal Amount,
+    string Description,
+    DateTime CreatedAt,
+    Guid CreatedByUserId);
+
+public record OperationalJourneySummaryDto(
+    int TotalAppointments,
+    int CompletedAppointments,
+    int CancelledAppointments,
+    int NoShowAppointments,
+    int WalkInAppointments,
+    decimal TotalRevenue,
+    int ProfessionalsActive,
+    int CustomersServed,
+    decimal OpeningCashAmount,
+    decimal TotalEntries,
+    decimal TotalWithdrawals,
+    decimal ExpectedCashAmount);
