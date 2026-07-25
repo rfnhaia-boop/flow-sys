@@ -941,6 +941,124 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.OperationalCashMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OperationalJourneyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("OperationalJourneyId", "CreatedAt");
+
+                    b.ToTable("OperationalCashMovements", t =>
+                        {
+                            t.HasCheckConstraint("CK_OperationalCashMovements_Amount_Positive", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_OperationalCashMovements_Type", "\"Type\" IN ('Entry', 'Withdrawal')");
+                        });
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.OperationalJourney", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BarberProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CashDifference")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClosingJustification")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClosingNotes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CountedCashAmount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ExpectedCashAmount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("OpenedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OpenedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("OpeningCashAmount")
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("OpeningNotes")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByUserId");
+
+                    b.HasIndex("OpenedByUserId");
+
+                    b.HasIndex("BarberProfileId", "Status");
+
+                    b.ToTable("OperationalJourneys", t =>
+                        {
+                            t.HasCheckConstraint("CK_OperationalJourneys_OpeningCashAmount_NonNegative", "\"OpeningCashAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_OperationalJourneys_Status", "\"Status\" IN ('Active', 'Ended')");
+                        });
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1876,6 +1994,45 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.OperationalCashMovement", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.OperationalJourney", "OperationalJourney")
+                        .WithMany("CashMovements")
+                        .HasForeignKey("OperationalJourneyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OperationalJourney");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.OperationalJourney", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.BarberProfile", "BarberProfile")
+                        .WithMany()
+                        .HasForeignKey("BarberProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BarberShop.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BarberProfile");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>
                 {
                     b.HasOne("BarberShop.Domain.Entities.ClientProfile", "ClientProfile")
@@ -2103,6 +2260,11 @@ namespace BarberShop.Infrastructure.Migrations
             modelBuilder.Entity("BarberShop.Domain.Entities.Coupon", b =>
                 {
                     b.Navigation("UserCoupons");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.OperationalJourney", b =>
+                {
+                    b.Navigation("CashMovements");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.Order", b =>

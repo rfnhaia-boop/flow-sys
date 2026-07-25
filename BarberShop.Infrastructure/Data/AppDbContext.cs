@@ -48,6 +48,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ProfessionalServiceCommission> ProfessionalServiceCommissions => Set<ProfessionalServiceCommission>();
     public DbSet<BarberStaffMembership> BarberStaffMemberships => Set<BarberStaffMembership>();
     public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
+    public DbSet<OperationalJourney> OperationalJourneys => Set<OperationalJourney>();
+    public DbSet<OperationalCashMovement> OperationalCashMovements => Set<OperationalCashMovement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -162,6 +164,48 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<Appointment>().WithMany()
                 .HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.AppointmentId);
+        });
+
+        // OperationalJourney
+        modelBuilder.Entity<OperationalJourney>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_OperationalJourneys_OpeningCashAmount_NonNegative", "\"OpeningCashAmount\" >= 0");
+                table.HasCheckConstraint("CK_OperationalJourneys_Status", "\"Status\" IN ('Active', 'Ended')");
+            });
+            e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.OpeningCashAmount).HasColumnType("decimal(10,2)");
+            e.Property(x => x.ExpectedCashAmount).HasColumnType("decimal(10,2)");
+            e.Property(x => x.CountedCashAmount).HasColumnType("decimal(10,2)");
+            e.Property(x => x.CashDifference).HasColumnType("decimal(10,2)");
+            e.HasIndex(x => new { x.BarberProfileId, x.Status });
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.OpenedByUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.ClosedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // OperationalCashMovement
+        modelBuilder.Entity<OperationalCashMovement>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_OperationalCashMovements_Amount_Positive", "\"Amount\" > 0");
+                table.HasCheckConstraint("CK_OperationalCashMovements_Type", "\"Type\" IN ('Entry', 'Withdrawal')");
+            });
+            e.Property(x => x.Type).HasConversion<string>();
+            e.Property(x => x.Amount).HasColumnType("decimal(10,2)");
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.HasIndex(x => new { x.OperationalJourneyId, x.CreatedAt });
+            e.HasOne(x => x.OperationalJourney).WithMany(x => x.CashMovements)
+                .HasForeignKey(x => x.OperationalJourneyId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Availability

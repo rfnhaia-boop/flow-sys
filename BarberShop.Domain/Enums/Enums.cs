@@ -47,6 +47,10 @@ public enum PaymentReceivedBy { Shop, Professional, App }
 
 public enum SettlementStatus { Pendente, Repassado }
 
+public enum OperationalJourneyStatus { Active, Ended }
+
+public enum OperationalCashMovementType { Entry, Withdrawal }
+
 public enum DayOfWeekEnum
 {
     Sunday = 0,

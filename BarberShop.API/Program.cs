@@ -179,6 +179,7 @@ builder.Services.AddScoped<IRepository<Professional>, BaseRepository<Professiona
 builder.Services.AddScoped<IRepository<ProfessionalServiceCommission>, BaseRepository<ProfessionalServiceCommission>>();
 builder.Services.AddScoped<IRepository<BarberStaffMembership>, BaseRepository<BarberStaffMembership>>();
 builder.Services.AddScoped<IRepository<AppointmentEvent>, BaseRepository<AppointmentEvent>>();
+builder.Services.AddScoped<IOperationalJourneyRepository, OperationalJourneyRepository>();
 
 // Services
 builder.Services.AddScoped<IAuthService, AuthService>();

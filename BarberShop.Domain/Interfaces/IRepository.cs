@@ -46,3 +46,8 @@ public interface IAppointmentRepository : IRepository<Domain.Entities.Appointmen
     Task<bool> HasActiveAttendanceAsync(Guid barberProfileId, Guid professionalId, Guid? excludeId = null, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetPendingRemindersAsync(CancellationToken ct = default);
 }
+
+public interface IOperationalJourneyRepository : IRepository<Domain.Entities.OperationalJourney>
+{
+    Task<Domain.Entities.OperationalJourney?> GetActiveByBarberProfileIdAsync(Guid barberProfileId, CancellationToken ct = default);
+}
