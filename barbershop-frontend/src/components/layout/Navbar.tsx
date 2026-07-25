@@ -115,6 +115,7 @@ export function Navbar() {
                     ] as MobileNavEntry[] : user && isReceptionist ? [
                       { type: 'link', to: '/recepcao', icon: <ClipboardList size={15} />, label: 'Recepção' },
                     ] as MobileNavEntry[] : [
+                      { type: 'link', to: '/busca', icon: <Scissors size={15} />, label: 'Buscar' },
                       { type: 'link', to: '/ranking', icon: <Trophy size={15} />, label: 'Ranking' },
                       { type: 'link', to: '/mapa', icon: <Map size={15} />, label: 'Mapa' },
                       { type: 'link', to: '/loja', icon: <ShoppingBag size={15} />, label: 'Loja' },
@@ -188,6 +189,7 @@ export function Navbar() {
             </div>
           ) : (
              <div className="hidden md:flex items-center gap-1">
+                <NavLink to="/busca"         icon={<Scissors    size={14} />} label="Buscar"   />
                 <NavLink to="/ranking"       icon={<Trophy      size={14} />} label="Ranking"  />
                 <NavLink to="/mapa"          icon={<Map         size={14} />} label="Mapa"     />
                 <NavLink to="/loja"          icon={<ShoppingBag size={14} />} label="Loja"     />
