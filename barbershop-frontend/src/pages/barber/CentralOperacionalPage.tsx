@@ -3,7 +3,12 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 import { appointmentsApi, staffApi } from '@/api/services';
+import { getErrorMessage } from '@/api/client';
+import { WalkInModal } from '@/components/appointments/WalkInModal';
+import toast from 'react-hot-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import type { Appointment } from '@/types';
 import type { OperationalDaySummary, OperationalAttendance, OperationalQueueItem, OperationalAppointment, OperationalProfessional, OperationalAlert } from '@/types/operational-domain';
 
@@ -16,9 +21,11 @@ import { ActiveOperationBadge } from '@/components/controle/lifecycle/ActiveOper
 import { EndOperationModal } from '@/components/controle/lifecycle/EndOperationModal';
 import { OperationLifecycleOverlay } from '@/components/controle/lifecycle/OperationLifecycleOverlay';
 import { CashMovementModal } from '@/components/controle/lifecycle/CashMovementModal';
-import type { OperationalCashMovementType } from '@/types/operationalJourney';
+import type { OperationalCashMovementType, OperationalJourneySummary } from '@/types/operationalJourney';
 
 export function CentralOperacionalPage() {
+    const navigate = useNavigate();
+    const { isBarber, user } = useAuth();
     const { experience, changeExperience } = useOperationalState();
     const {
         status: operationStatus,
@@ -40,13 +47,53 @@ export function CentralOperacionalPage() {
 
     const [showEndModal, setShowEndModal] = useState(false);
     const [cashMovementType, setCashMovementType] = useState<OperationalCashMovementType | null>(null);
+    const [walkInOpen, setWalkInOpen] = useState(false);
+    const [pendingAppointmentId, setPendingAppointmentId] = useState<string | null>(null);
     const today = format(new Date(), 'yyyy-MM-dd');
     const context = useQuery({ queryKey: ['staff-context'], queryFn: staffApi.getContext });
     const appointments = useQuery({ queryKey: ['appointments-barber-day', today], queryFn: () => appointmentsApi.getBarber(today), refetchInterval: 15000 });
     const queueQuery = useQuery({ queryKey: ['appointments-queue', today], queryFn: () => appointmentsApi.getQueue(today), refetchInterval: 10000 });
-    const operationalData = useMemo(() => mapOperationalData(appointments.data ?? [], queueQuery.data ?? [], context.data?.professionals ?? []), [appointments.data, queueQuery.data, context.data?.professionals]);
+    const operationalData = useMemo(() => mapOperationalData(appointments.data ?? [], queueQuery.data ?? [], context.data?.professionals ?? [], journeySummary), [appointments.data, queueQuery.data, context.data?.professionals, journeySummary]);
     const { summary, operations, queue, agenda, professionals, alerts } = operationalData;
     const refreshOperationalData = () => { void refreshJourney(); void appointments.refetch(); void queueQuery.refetch(); void context.refetch(); };
+    const handleQuickAction = (actionId: string) => {
+        switch (actionId) {
+            case 'agendar':
+                navigate('/agenda');
+                break;
+            case 'fila':
+                setWalkInOpen(true);
+                break;
+            case 'iniciar':
+                navigate('/recepcao');
+                break;
+            case 'venda':
+                navigate('/agenda');
+                break;
+            case 'bloquear':
+                navigate('/configuracoes');
+                break;
+            case 'pausa':
+                navigate('/profissionais');
+                break;
+        }
+    };
+    const handleAppointmentAction = async (id: string, action: 'call' | 'start' | 'noShow' | 'complete') => {
+        if (pendingAppointmentId) return;
+        setPendingAppointmentId(id);
+        try {
+            if (action === 'call') await appointmentsApi.call(id);
+            if (action === 'start') await appointmentsApi.start(id);
+            if (action === 'noShow') await appointmentsApi.noShow(id);
+            if (action === 'complete') await appointmentsApi.complete(id);
+            toast.success(action === 'call' ? 'Cliente chamado.' : action === 'start' ? 'Atendimento iniciado.' : action === 'complete' ? 'Atendimento finalizado.' : 'Marcado como não compareceu.');
+            refreshOperationalData();
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Não foi possível atualizar o atendimento.'));
+        } finally {
+            setPendingAppointmentId(null);
+        }
+    };
 
     if (isJourneyLoading) {
         return (
@@ -77,6 +124,14 @@ export function CentralOperacionalPage() {
                     alerts={alerts}
                     onRefresh={refreshOperationalData}
                     isRefreshing={appointments.isFetching || queueQuery.isFetching || isJourneyRefreshing}
+                    onQuickAction={handleQuickAction}
+                    onCall={(id) => handleAppointmentAction(id, 'call')}
+                    onStart={(id) => handleAppointmentAction(id, 'start')}
+                    onNoShow={(id) => handleAppointmentAction(id, 'noShow')}
+                    pendingAppointmentId={pendingAppointmentId}
+                    onComplete={(id) => handleAppointmentAction(id, 'complete')}
+                    onAddService={() => navigate('/agenda')}
+                    canComplete={isBarber}
                 />
             ) : (
                 <OperationalModeShell
@@ -85,6 +140,14 @@ export function CentralOperacionalPage() {
                     agenda={agenda}
                     professionals={professionals}
                     summary={summary}
+                    onQuickAction={handleQuickAction}
+                    onCall={(id) => handleAppointmentAction(id, 'call')}
+                    onStart={(id) => handleAppointmentAction(id, 'start')}
+                    onNoShow={(id) => handleAppointmentAction(id, 'noShow')}
+                    pendingAppointmentId={pendingAppointmentId}
+                    onComplete={(id) => handleAppointmentAction(id, 'complete')}
+                    onAddService={() => navigate('/agenda')}
+                    canComplete={isBarber}
                 />
             )}
                 <OperationalModeSwitcher
@@ -140,6 +203,7 @@ export function CentralOperacionalPage() {
                     isSubmitting={isOpening}
                     errorMessage={journeyError?.message}
                     endedJourney={endedJourney}
+                    operatorName={user?.name}
                     onAcknowledgeEnded={acknowledgeEnded}
                     onStart={async (openingCashAmount, openingNotes) => {
                         try {
@@ -150,11 +214,24 @@ export function CentralOperacionalPage() {
                     }}
                 />
             )}
+
+            {walkInOpen && context.data && (
+                <WalkInModal
+                    context="Reception"
+                    barberProfileId={context.data.barberProfileId}
+                    professionals={context.data.professionals}
+                    onClose={() => setWalkInOpen(false)}
+                    onCreated={() => {
+                        setWalkInOpen(false);
+                        refreshOperationalData();
+                    }}
+                />
+            )}
         </>
     );
 }
 
-function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff: { id: string; name: string; photoUrl?: string }[]) {
+function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff: { id: string; name: string; photoUrl?: string }[], officialSummary: OperationalJourneySummary | null) {
     const customer = (row: Appointment) => ({ id: row.clientProfileId, name: row.clientName, phone: row.clientPhone });
     const service = (row: Appointment) => ({ id: row.serviceId, name: row.serviceName, durationMinutes: row.serviceDuration, price: row.servicePrice });
     const professionals: OperationalProfessional[] = staff.map(person => {
@@ -165,7 +242,7 @@ function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff
         id: row.id, professionalId: row.professionalId!, professional: professionals.find(person => person.id === row.professionalId) ?? { id: row.professionalId!, name: row.professionalName ?? 'Profissional', status: 'OCUPADO', dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 }, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), startTime: row.startedAt ?? row.scheduledAt, elapsedMinutes: row.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.startedAt).getTime()) / 60000)) : 0, estimatedTotalMinutes: row.serviceDuration, status: 'EM_ANDAMENTO', delayIndicator: 'ON_TIME', nextAction: 'Finalizar atendimento',
     }));
     const queue: OperationalQueueItem[] = queueRows.map((row, index) => ({ id: row.id, position: index + 1, customerId: row.clientProfileId, customer: customer(row), origin: 'AGENDADO', serviceId: row.serviceId, service: service(row), arrivalTime: row.arrivedAt ?? row.scheduledAt, waitingTimeMinutes: row.arrivedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.arrivedAt).getTime()) / 60000)) : 0, preferredProfessionalId: row.professionalId, isPriority: false, status: row.calledAt ? 'CHAMADO' : 'AGUARDANDO' }));
-    const agenda: OperationalAppointment[] = rows.map(row => ({ id: row.id, time: row.scheduledAt, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), professionalId: row.professionalId ?? '', professionalName: row.professionalName ?? 'Sem preferência', status: row.status === 'InProgress' ? 'EM_ATENDIMENTO' : row.status === 'Completed' ? 'FINALIZADO' : row.status === 'Cancelled' ? 'CANCELADO' : row.status === 'NoShow' ? 'AUSENTE' : row.status === 'Confirmed' ? (row.operationalStage === 'Waiting' ? 'CHEGOU' : 'CONFIRMADO') : 'AGENDADO', delayMinutes: 0, hasConflict: false }));
+    const agenda: OperationalAppointment[] = rows.map(row => ({ id: row.id, time: format(new Date(row.scheduledAt), 'HH:mm'), customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), professionalId: row.professionalId ?? '', professionalName: row.professionalName ?? 'Sem preferência', status: row.status === 'InProgress' ? 'EM_ATENDIMENTO' : row.status === 'Completed' ? 'FINALIZADO' : row.status === 'Cancelled' ? 'CANCELADO' : row.status === 'NoShow' ? 'AUSENTE' : row.status === 'Confirmed' ? (row.operationalStage === 'Called' ? 'CHAMADO' : row.operationalStage === 'Waiting' ? 'CHEGOU' : 'CONFIRMADO') : 'AGENDADO', delayMinutes: 0, hasConflict: false }));
     const completed = rows.filter(row => row.status === 'Completed');
-    return { professionals, operations, queue, agenda, alerts: [] as OperationalAlert[], summary: { completed: completed.length, waiting: queue.length, inProgress: operations.length, upcoming: rows.filter(row => row.status === 'Pending' || row.operationalStage === 'AwaitingArrival').length, avgWaitingTimeMinutes: queue.length ? Math.round(queue.reduce((sum, item) => sum + item.waitingTimeMinutes, 0) / queue.length) : 0, dailyRevenue: completed.reduce((sum, row) => sum + row.servicePrice + (row.upsellsTotal ?? 0), 0) } as OperationalDaySummary };
+    return { professionals, operations, queue, agenda, alerts: [] as OperationalAlert[], summary: { completed: officialSummary?.completedAppointments ?? completed.length, waiting: queue.length, inProgress: operations.length, upcoming: rows.filter(row => row.status === 'Pending' || row.operationalStage === 'AwaitingArrival').length, avgWaitingTimeMinutes: queue.length ? Math.round(queue.reduce((sum, item) => sum + item.waitingTimeMinutes, 0) / queue.length) : 0, dailyRevenue: officialSummary?.totalRevenue ?? completed.reduce((sum, row) => sum + row.servicePrice + (row.upsellsTotal ?? 0), 0) } as OperationalDaySummary };
 }

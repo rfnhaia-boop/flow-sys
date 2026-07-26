@@ -11,9 +11,13 @@ interface Props {
     onClose: () => void;
     queue: OperationalQueueItem[];
     isEmbedded?: boolean;
+    onCall: (id: string) => Promise<void>;
+    onStart: (id: string) => Promise<void>;
+    onNoShow: (id: string) => Promise<void>;
+    pendingId?: string | null;
 }
 
-export function AdaptiveQueuePanel({ isOpen, onClose, queue, isEmbedded = false }: Props) {
+export function AdaptiveQueuePanel({ isOpen, onClose, queue, isEmbedded = false, onCall, onStart, onNoShow, pendingId }: Props) {
     const panelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -44,7 +48,7 @@ export function AdaptiveQueuePanel({ isOpen, onClose, queue, isEmbedded = false 
                 </div>
                 
                 <div className="flex-1 overflow-y-auto p-4 min-h-0">
-                    <WaitingQueueTable queue={queue} />
+                    <WaitingQueueTable queue={queue} onCall={onCall} onStart={onStart} onNoShow={onNoShow} pendingId={pendingId} />
                 </div>
             </div>
         );
@@ -92,7 +96,7 @@ export function AdaptiveQueuePanel({ isOpen, onClose, queue, isEmbedded = false 
                         </div>
                         
                         <div className="flex-1 overflow-y-auto p-4">
-                            <WaitingQueueTable queue={queue} />
+                            <WaitingQueueTable queue={queue} onCall={onCall} onStart={onStart} onNoShow={onNoShow} pendingId={pendingId} />
                         </div>
                     </motion.div>
                 )}

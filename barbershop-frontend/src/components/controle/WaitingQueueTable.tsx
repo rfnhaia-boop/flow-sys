@@ -3,17 +3,17 @@
 import type { OperationalQueueItem } from '@/types/operational-domain';
 import { UserPlus, X, User, BellRing } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState } from 'react';
 
 interface WaitingQueueTableProps {
     queue: OperationalQueueItem[];
+    onCall: (id: string) => Promise<void>;
+    onStart: (id: string) => Promise<void>;
+    onNoShow: (id: string) => Promise<void>;
+    pendingId?: string | null;
 }
 
-export function WaitingQueueTable({ queue }: WaitingQueueTableProps) {
-    const [calledItems, setCalledItems] = useState<Set<string>>(new Set());
-    const [callingItemId, setCallingItemId] = useState<string | null>(null);
-
-    const activeQueue = queue.filter(item => !calledItems.has(item.id));
+export function WaitingQueueTable({ queue, onCall, onStart, onNoShow, pendingId }: WaitingQueueTableProps) {
+    const activeQueue = queue.filter(item => item.status === 'AGUARDANDO' || item.status === 'CHAMADO');
 
     if (activeQueue.length === 0) {
         return (
@@ -23,31 +23,12 @@ export function WaitingQueueTable({ queue }: WaitingQueueTableProps) {
         );
     }
 
-    const handleCall = (id: string) => {
-        setCallingItemId(id);
-        setTimeout(() => {
-            setCalledItems(prev => {
-                const newSet = new Set(prev);
-                newSet.add(id);
-                return newSet;
-            });
-            setCallingItemId(null);
-        }, 2000);
-    };
-
-    const handleCancel = (id: string) => {
-        setCalledItems(prev => {
-            const newSet = new Set(prev);
-            newSet.add(id);
-            return newSet;
-        });
-    };
-
     return (
         <div className="flex flex-col gap-3 p-4">
             <AnimatePresence>
                 {activeQueue.map((item, index) => {
-                    const isCalling = callingItemId === item.id;
+                    const isCalling = pendingId === item.id;
+                    const isCalled = item.status === 'CHAMADO';
                     return (
                         <motion.div 
                             key={item.id}
@@ -113,25 +94,25 @@ export function WaitingQueueTable({ queue }: WaitingQueueTableProps) {
                         <div className={`absolute inset-y-0 right-0 flex items-center justify-end pr-4 pl-24 bg-gradient-to-l from-black via-black/80 to-transparent transition-opacity duration-300 ${isCalling ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto'}`}>
                             {isCalling ? (
                                 <div className="flex items-center gap-2 text-cyan-400 font-black px-5 py-2.5 bg-cyan-500/10 rounded-full border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.3)]">
-                                    <BellRing className="w-4 h-4 animate-bounce" /> CHAMANDO...
+                                    <BellRing className="w-4 h-4 animate-bounce" /> PROCESSANDO...
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-3">
                                     <motion.button 
                                         whileHover={{ scale: 1.05 }}
                                         whileTap={{ scale: 0.95 }}
-                                        onClick={() => handleCall(item.id)}
+                                        onClick={() => void (isCalled ? onStart(item.id) : onCall(item.id))}
                                         className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-cyan-400 text-black rounded-full transition-all text-sm font-black shadow-[0_0_20px_rgba(34,211,238,0.4)]" 
-                                        title="Chamar Cliente"
+                                        title={isCalled ? 'Iniciar Atendimento' : 'Chamar Cliente'}
                                     >
-                                        <UserPlus className="w-4 h-4" /> CHAMAR
+                                        <UserPlus className="w-4 h-4" /> {isCalled ? 'INICIAR' : 'CHAMAR'}
                                     </motion.button>
                                     <motion.button 
                                         whileHover={{ scale: 1.1 }}
                                         whileTap={{ scale: 0.9 }}
-                                        onClick={() => handleCancel(item.id)}
+                                        onClick={() => void onNoShow(item.id)}
                                         className="p-2.5 bg-white/5 hover:bg-red-500/20 text-gray-400 hover:text-red-400 rounded-full transition-colors backdrop-blur-sm border border-white/10 hover:border-red-500/30" 
-                                        title="Cancelar"
+                                        title="Marcar não compareceu"
                                     >
                                         <X className="w-4 h-4" />
                                     </motion.button>

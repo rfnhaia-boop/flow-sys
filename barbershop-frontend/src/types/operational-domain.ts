@@ -1,6 +1,7 @@
 export type OperationalAppointmentStatus =
     | 'AGENDADO'
     | 'CONFIRMADO'
+    | 'CHAMADO'
     | 'CHEGOU'
     | 'EM_ATENDIMENTO'
     | 'FINALIZADO'

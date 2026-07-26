@@ -8,9 +8,10 @@ interface Props {
     isOpen: boolean;
     actionId: string | null;
     onClose: () => void;
+    onAction: (actionId: string) => void;
 }
 
-export function AdaptiveActionPanel({ isOpen, actionId, onClose }: Props) {
+export function AdaptiveActionPanel({ isOpen, actionId, onClose, onAction }: Props) {
     const panelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -102,7 +103,7 @@ export function AdaptiveActionPanel({ isOpen, actionId, onClose }: Props) {
                                                 key={action.id}
                                                 whileHover={{ scale: 1.02, y: -2 }}
                                                 whileTap={{ scale: 0.98 }}
-                                                onClick={() => setCurrentAction(action.id)}
+                                                onClick={() => onAction(action.id)}
                                                 className={`group relative overflow-hidden flex flex-col items-center justify-center p-6 rounded-3xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] transition-all duration-300`}
                                             >
                                                 <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-4 transition-transform group-hover:scale-110 border ${action.color}`}>

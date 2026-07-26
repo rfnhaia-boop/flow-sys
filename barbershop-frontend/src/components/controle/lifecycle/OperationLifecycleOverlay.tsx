@@ -12,9 +12,10 @@ interface Props {
     isSubmitting?: boolean;
     errorMessage?: string | null;
     endedJourney?: ClosedOperationalJourney | null;
+    operatorName?: string;
 }
 
-export function OperationLifecycleOverlay({ status, onStart, onAcknowledgeEnded, isSubmitting = false, errorMessage, endedJourney }: Props) {
+export function OperationLifecycleOverlay({ status, onStart, onAcknowledgeEnded, isSubmitting = false, errorMessage, endedJourney, operatorName = 'Usuário autenticado' }: Props) {
     const [caixaInicial, setCaixaInicial] = useState('0');
     const [observacao, setObservacao] = useState('');
 
@@ -88,7 +89,7 @@ export function OperationLifecycleOverlay({ status, onStart, onAcknowledgeEnded,
                                 <div>
                                     <p className="text-[10px] text-cyan-500 font-black uppercase tracking-[0.2em] mb-1">Responsável</p>
                                     <p className="text-lg text-white font-medium flex items-center gap-2">
-                                        Rafael Silva <span className="text-[9px] bg-cyan-500/20 border border-cyan-500/30 px-2 py-0.5 rounded-full text-cyan-300 font-bold tracking-widest">GERENTE</span>
+                                        {operatorName} <span className="text-[9px] bg-cyan-500/20 border border-cyan-500/30 px-2 py-0.5 rounded-full text-cyan-300 font-bold tracking-widest">OPERADOR</span>
                                     </p>
                                 </div>
                                 <div className="text-right">

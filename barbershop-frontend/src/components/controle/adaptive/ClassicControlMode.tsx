@@ -29,9 +29,17 @@ interface Props {
     alerts: OperationalAlert[];
     onRefresh: () => void;
     isRefreshing: boolean;
+    onQuickAction: (actionId: string) => void;
+    onCall: (id: string) => Promise<void>;
+    onStart: (id: string) => Promise<void>;
+    onNoShow: (id: string) => Promise<void>;
+    pendingAppointmentId?: string | null;
+    onComplete: (id: string) => Promise<void>;
+    onAddService: () => void;
+    canComplete: boolean;
 }
 
-export function ClassicControlMode({ summary, operations, queue, agenda, professionals, alerts, onRefresh, isRefreshing }: Props) {
+export function ClassicControlMode({ summary, operations, queue, agenda, professionals, alerts, onRefresh, isRefreshing, onQuickAction, onCall, onStart, onNoShow, pendingAppointmentId, onComplete, onAddService, canComplete }: Props) {
     const [selectedBg, setSelectedBg] = useState<string>('default');
 
     useEffect(() => {
@@ -65,7 +73,7 @@ export function ClassicControlMode({ summary, operations, queue, agenda, profess
                 <OperationalHeader onRefresh={onRefresh} isRefreshing={isRefreshing} />
 
                 <main className="max-w-screen-2xl mx-auto px-4 lg:px-6 py-6 flex flex-col gap-6">
-                    <QuickActionsPanel />
+                    <QuickActionsPanel onAction={onQuickAction} />
                     <OperationalSummary summary={summary} />
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -73,7 +81,7 @@ export function ClassicControlMode({ summary, operations, queue, agenda, profess
                         <div className="lg:col-span-8 flex flex-col gap-6">
                             <section>
                                 <h2 className="text-lg font-bold mb-4 text-white">Operação Agora</h2>
-                                <LiveOperationBoard operations={operations} />
+                                <LiveOperationBoard operations={operations} onComplete={onComplete} onAddService={onAddService} pendingAppointmentId={pendingAppointmentId} canComplete={canComplete} />
                             </section>
 
                             <section className="bg-white/5 border border-white/10 rounded-3xl overflow-hidden backdrop-blur-md">
@@ -82,7 +90,7 @@ export function ClassicControlMode({ summary, operations, queue, agenda, profess
                                         Fila de Espera <span className="px-2 py-0.5 bg-white/10 rounded-full text-xs">{queue.length}</span>
                                     </h2>
                                 </div>
-                                <WaitingQueueTable queue={queue} />
+                                <WaitingQueueTable queue={queue} onCall={onCall} onStart={onStart} onNoShow={onNoShow} pendingId={pendingAppointmentId} />
                             </section>
                             
                             <section>

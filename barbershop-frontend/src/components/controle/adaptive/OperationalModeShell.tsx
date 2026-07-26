@@ -16,9 +16,17 @@ interface Props {
     agenda: OperationalAppointment[];
     professionals: OperationalProfessional[];
     summary: OperationalDaySummary;
+    onQuickAction: (actionId: string) => void;
+    onCall: (id: string) => Promise<void>;
+    onStart: (id: string) => Promise<void>;
+    onNoShow: (id: string) => Promise<void>;
+    pendingAppointmentId?: string | null;
+    onComplete: (id: string) => Promise<void>;
+    onAddService: () => void;
+    canComplete: boolean;
 }
 
-export function OperationalModeShell({ operations, queue, agenda, professionals, summary }: Props) {
+export function OperationalModeShell({ operations, queue, agenda, professionals, summary, onQuickAction, onCall, onStart, onNoShow, pendingAppointmentId, onComplete, onAddService, canComplete }: Props) {
     const [activePanel, setActivePanel] = useState<'queue' | 'agenda' | 'team' | 'action' | 'bg' | null>(null);
     const [actionId, setActionId] = useState<string | null>(null);
     const [selectedBg, setSelectedBg] = useState<string>('default');
@@ -83,7 +91,7 @@ export function OperationalModeShell({ operations, queue, agenda, professionals,
                                 <h2 className="text-lg md:text-xl font-bold text-white tracking-wide">Operação Agora</h2>
                             </div>
                         </div>
-                        <LiveOperationBoard operations={operations} />
+                        <LiveOperationBoard operations={operations} onComplete={onComplete} onAddService={onAddService} pendingAppointmentId={pendingAppointmentId} canComplete={canComplete} />
                     </div>
                 </div>
 
@@ -135,9 +143,17 @@ export function OperationalModeShell({ operations, queue, agenda, professionals,
 
             {/* Modais Centralizados (Ícones) */}
             <AdaptiveTeamPanel isOpen={activePanel === 'team'} onClose={closePanels} professionals={professionals} />
-            <AdaptiveQueuePanel isOpen={activePanel === 'queue'} onClose={closePanels} queue={queue} />
+            <AdaptiveQueuePanel isOpen={activePanel === 'queue'} onClose={closePanels} queue={queue} onCall={onCall} onStart={onStart} onNoShow={onNoShow} pendingId={pendingAppointmentId} />
             <AdaptiveAgendaPanel isOpen={activePanel === 'agenda'} onClose={closePanels} agenda={agenda} professionals={professionals} />
-            <AdaptiveActionPanel isOpen={activePanel === 'action'} actionId={actionId} onClose={closePanels} />
+            <AdaptiveActionPanel
+                isOpen={activePanel === 'action'}
+                actionId={actionId}
+                onClose={closePanels}
+                onAction={(id) => {
+                    closePanels();
+                    onQuickAction(id);
+                }}
+            />
             <AdaptiveBackgroundPanel 
                 isOpen={activePanel === 'bg'} 
                 onClose={closePanels} 

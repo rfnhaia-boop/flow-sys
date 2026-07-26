@@ -22,6 +22,7 @@ export function DailyAgendaTimeline({ agenda }: DailyAgendaTimelineProps) {
         switch (status) {
             case 'EM_ATENDIMENTO': return 'border-cyan-500/30 bg-cyan-500/5 hover:bg-cyan-500/10';
             case 'CHEGOU': return 'border-green-500/30 bg-green-500/5 hover:bg-green-500/10';
+            case 'CHAMADO': return 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/10';
             case 'FINALIZADO': return 'border-white/5 bg-transparent opacity-50 hover:opacity-100 hover:bg-white/5';
             case 'CONFIRMADO': return 'border-white/10 bg-white/[0.02] hover:bg-white/[0.05]';
             default: return 'border-white/5 bg-transparent opacity-60';
@@ -33,6 +34,7 @@ export function DailyAgendaTimeline({ agenda }: DailyAgendaTimelineProps) {
         switch (status) {
             case 'EM_ATENDIMENTO': return 'bg-cyan-500 shadow-[0_0_10px_rgba(34,211,238,0.5)]';
             case 'CHEGOU': return 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]';
+            case 'CHAMADO': return 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]';
             case 'FINALIZADO': return 'bg-gray-500';
             case 'CONFIRMADO': return 'bg-white/20';
             default: return 'bg-transparent';
@@ -43,6 +45,7 @@ export function DailyAgendaTimeline({ agenda }: DailyAgendaTimelineProps) {
         switch (status) {
             case 'EM_ATENDIMENTO': return <div className="text-cyan-400 font-bold text-[9px] uppercase tracking-wider bg-cyan-500/10 px-3 py-1 rounded-bl-xl rounded-tr-xl whitespace-nowrap border-b border-l border-cyan-500/20">Na cadeira</div>;
             case 'CHEGOU': return <div className="text-green-400 font-bold text-[9px] uppercase tracking-wider bg-green-500/10 px-3 py-1 rounded-bl-xl rounded-tr-xl whitespace-nowrap border-b border-l border-green-500/20">Aguardando</div>;
+            case 'CHAMADO': return <div className="text-blue-400 font-bold text-[9px] uppercase tracking-wider bg-blue-500/10 px-3 py-1 rounded-bl-xl rounded-tr-xl whitespace-nowrap border-b border-l border-blue-500/20">Chamado</div>;
             case 'FINALIZADO': return <div className="text-gray-400 font-bold text-[9px] uppercase tracking-wider bg-white/5 px-3 py-1 rounded-bl-xl rounded-tr-xl whitespace-nowrap border-b border-l border-white/10">Finalizado</div>;
             case 'CONFIRMADO': return <div className="text-gray-300 font-bold text-[9px] uppercase tracking-wider bg-white/[0.02] px-3 py-1 rounded-bl-xl rounded-tr-xl whitespace-nowrap border-b border-l border-white/5">Confirmado</div>;
             default: return <div className="text-gray-500 font-bold text-[9px] uppercase tracking-wider whitespace-nowrap px-3 py-1">{status}</div>;

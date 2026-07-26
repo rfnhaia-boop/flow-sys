@@ -6,9 +6,13 @@ import { motion } from 'framer-motion';
 
 interface LiveOperationBoardProps {
     operations: OperationalAttendance[];
+    onComplete?: (id: string) => Promise<void>;
+    onAddService?: () => void;
+    pendingAppointmentId?: string | null;
+    canComplete?: boolean;
 }
 
-export function LiveOperationBoard({ operations }: LiveOperationBoardProps) {
+export function LiveOperationBoard({ operations, onComplete, onAddService, pendingAppointmentId, canComplete = false }: LiveOperationBoardProps) {
     if (operations.length === 0) {
         return (
             <div className="flex-1 border border-white/5 bg-white/[0.01] rounded-3xl flex flex-col items-center justify-center text-center text-gray-500 h-64">
@@ -119,13 +123,13 @@ export function LiveOperationBoard({ operations }: LiveOperationBoardProps) {
 
                         {/* Acoes */}
                         <div className="mt-auto grid grid-cols-2 gap-3 z-10">
-                            <button className="flex items-center justify-center gap-2 px-3 md:px-4 py-2.5 md:py-3 bg-white/5 hover:bg-white/10 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 text-white rounded-xl transition-all text-xs md:text-sm font-bold border border-white/5">
+                            <button onClick={onAddService} className="flex items-center justify-center gap-2 px-3 md:px-4 py-2.5 md:py-3 bg-white/5 hover:bg-white/10 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 text-white rounded-xl transition-all text-xs md:text-sm font-bold border border-white/5">
                                 <Plus className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400" />
                                 <span className="truncate">Add Serviço</span>
                             </button>
-                            <button className="flex items-center justify-center gap-2 px-3 md:px-4 py-2.5 md:py-3 bg-cyan-500/90 hover:bg-cyan-400 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 text-black rounded-xl transition-all text-xs md:text-sm font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                            <button onClick={() => void onComplete?.(op.id)} disabled={!canComplete || pendingAppointmentId === op.id} className="flex items-center justify-center gap-2 px-3 md:px-4 py-2.5 md:py-3 bg-cyan-500/90 hover:bg-cyan-400 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 text-black rounded-xl transition-all text-xs md:text-sm font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)] disabled:cursor-not-allowed disabled:opacity-40">
                                 <CheckSquare className="w-3.5 h-3.5 md:w-4 md:h-4" />
-                                <span className="truncate">FINALIZAR</span>
+                                <span className="truncate">{pendingAppointmentId === op.id ? 'FINALIZANDO...' : 'FINALIZAR'}</span>
                             </button>
                         </div>
                     </motion.div>
