@@ -31,6 +31,10 @@ export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [
         }
     }, [isOpen, onClose, isEmbedded]);
 
+    useEffect(() => {
+        if (professionals.length === 0 && viewMode === 'grid') setViewMode('timeline');
+    }, [professionals.length, viewMode]);
+
     const headerContent = (
         <div className="flex items-center justify-between p-6 border-b border-white/10 shrink-0 bg-black/20">
             <div>
@@ -53,6 +57,7 @@ export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [
                         </button>
                         <button 
                             onClick={() => setViewMode('grid')}
+                            disabled={professionals.length === 0}
                             className={`p-1.5 rounded-md flex items-center justify-center transition-colors ${viewMode === 'grid' ? 'bg-cyan-500 text-black shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
                             title="Visão em Grade (Diária)"
                         >
@@ -78,7 +83,7 @@ export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [
         <div className="flex-1 overflow-y-auto p-6 min-h-0 bg-[#050505]">
             {viewMode === 'timeline' ? (
                 <DailyAgendaTimeline agenda={agenda} />
-            ) : viewMode === 'grid' ? (
+            ) : viewMode === 'grid' && professionals.length > 0 ? (
                 <DailyAgendaGrid agenda={agenda} professionals={professionals} />
             ) : (
                 <MonthlyAgendaCalendar agenda={agenda} professionals={professionals} />
