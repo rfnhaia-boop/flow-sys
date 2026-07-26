@@ -1,6 +1,6 @@
 'use client';
 
-import { ControlExperience } from '@/hooks/useOperationalState';
+import type { ControlExperience } from '@/hooks/useOperationalState';
 import { LayoutDashboard, MonitorPlay } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalQueueItem } from '@/types/operational-domain';
+import type { OperationalQueueItem } from '@/types/operational-domain';
 import { UserPlus, X, User, BellRing } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';

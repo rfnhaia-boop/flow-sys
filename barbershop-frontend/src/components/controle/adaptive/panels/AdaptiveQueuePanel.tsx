@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalQueueItem } from '@/types/operational-domain';
+import type { OperationalQueueItem } from '@/types/operational-domain';
 import { WaitingQueueTable } from '../../WaitingQueueTable';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';

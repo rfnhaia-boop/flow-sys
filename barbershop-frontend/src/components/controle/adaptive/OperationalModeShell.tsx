@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { OperationalAttendance, OperationalQueueItem, OperationalAppointment, OperationalProfessional, OperationalAlert, OperationalDaySummary } from '@/types/operational-domain';
+import type { OperationalAttendance, OperationalQueueItem, OperationalAppointment, OperationalProfessional, OperationalAlert, OperationalDaySummary } from '@/types/operational-domain';
 import { OperationalAmbientBackground } from './OperationalAmbientBackground';
 import { LiveOperationBoard } from '../LiveOperationBoard';
 import { IntelligentHeader } from '../IntelligentHeader';

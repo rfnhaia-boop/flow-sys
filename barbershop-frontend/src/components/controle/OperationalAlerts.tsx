@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAlert } from '@/types/operational-domain';
+import type { OperationalAlert } from '@/types/operational-domain';
 import { Clock, XCircle, Info, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 

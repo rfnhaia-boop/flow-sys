@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAppointment, OperationalProfessional } from '@/types/operational-domain';
+import type { OperationalAppointment, OperationalProfessional } from '@/types/operational-domain';
 import { DailyAgendaTimeline } from '@/components/controle/DailyAgendaTimeline';
 import { DailyAgendaGrid } from '@/components/controle/DailyAgendaGrid';
 import { MonthlyAgendaCalendar } from '@/components/controle/MonthlyAgendaCalendar';

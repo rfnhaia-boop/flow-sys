@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAttendance } from '@/types/operational-domain';
+import type { OperationalAttendance } from '@/types/operational-domain';
 import { Clock, Play, Pause, CheckSquare, Plus, AlertCircle, Scissors } from 'lucide-react';
 import { motion } from 'framer-motion';
 

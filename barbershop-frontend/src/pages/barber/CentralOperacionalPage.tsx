@@ -1,21 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import {
-    getOperationalSummary,
-    getLiveOperations,
-    getWaitingQueue,
-    getDailyAgenda,
-    getProfessionals,
-    getAlerts,
-    mockDaySummary,
-    mockLiveOperations,
-    mockWaitingQueue,
-    mockDailyAgenda,
-    mockProfessionals,
-    mockAlerts,
-} from '../../operational/operational-mock';
-import { OperationalDaySummary, OperationalAttendance, OperationalQueueItem, OperationalAppointment, OperationalProfessional, OperationalAlert } from '@/types/operational-domain';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { appointmentsApi, staffApi } from '@/api/services';
+import type { Appointment } from '@/types';
+import type { OperationalDaySummary, OperationalAttendance, OperationalQueueItem, OperationalAppointment, OperationalProfessional, OperationalAlert } from '@/types/operational-domain';
 
 import { useOperationalState } from '@/hooks/useOperationalState';
 import { useOperationalJourney } from '@/hooks/useOperationalJourney';
@@ -50,35 +40,13 @@ export function CentralOperacionalPage() {
 
     const [showEndModal, setShowEndModal] = useState(false);
     const [cashMovementType, setCashMovementType] = useState<OperationalCashMovementType | null>(null);
-    const [summary, setSummary] = useState<OperationalDaySummary>(mockDaySummary);
-    const [operations, setOperations] = useState<OperationalAttendance[]>(mockLiveOperations);
-    const [queue, setQueue] = useState<OperationalQueueItem[]>(mockWaitingQueue);
-    const [agenda, setAgenda] = useState<OperationalAppointment[]>(mockDailyAgenda);
-    const [professionals, setProfessionals] = useState<OperationalProfessional[]>(mockProfessionals);
-    const [alerts, setAlerts] = useState<OperationalAlert[]>(mockAlerts);
-    const [isRefreshing, setIsRefreshing] = useState(false);
-
-    const loadData = async () => {
-        setIsRefreshing(true);
-        // Simulating network delay
-        await new Promise(resolve => setTimeout(resolve, 800));
-
-        const sum = await getOperationalSummary();
-        const ops = await getLiveOperations();
-        const qu = await getWaitingQueue();
-        const ag = await getDailyAgenda();
-        const profs = await getProfessionals();
-        const alts = await getAlerts();
-
-        setSummary(sum);
-        setOperations(ops);
-        setQueue(qu);
-        setAgenda(ag);
-        setProfessionals(profs);
-        setAlerts(alts);
-
-        setIsRefreshing(false);
-    };
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const context = useQuery({ queryKey: ['staff-context'], queryFn: staffApi.getContext });
+    const appointments = useQuery({ queryKey: ['appointments-barber-day', today], queryFn: () => appointmentsApi.getBarber(today), refetchInterval: 15000 });
+    const queueQuery = useQuery({ queryKey: ['appointments-queue', today], queryFn: () => appointmentsApi.getQueue(today), refetchInterval: 10000 });
+    const operationalData = useMemo(() => mapOperationalData(appointments.data ?? [], queueQuery.data ?? [], context.data?.professionals ?? []), [appointments.data, queueQuery.data, context.data?.professionals]);
+    const { summary, operations, queue, agenda, professionals, alerts } = operationalData;
+    const refreshOperationalData = () => { void refreshJourney(); void appointments.refetch(); void queueQuery.refetch(); void context.refetch(); };
 
     if (isJourneyLoading) {
         return (
@@ -107,8 +75,8 @@ export function CentralOperacionalPage() {
                     agenda={agenda}
                     professionals={professionals}
                     alerts={alerts}
-                    onRefresh={() => { void refreshJourney(); void loadData(); }}
-                    isRefreshing={isRefreshing || isJourneyRefreshing}
+                    onRefresh={refreshOperationalData}
+                    isRefreshing={appointments.isFetching || queueQuery.isFetching || isJourneyRefreshing}
                 />
             ) : (
                 <OperationalModeShell
@@ -184,4 +152,20 @@ export function CentralOperacionalPage() {
             )}
         </>
     );
+}
+
+function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff: { id: string; name: string; photoUrl?: string }[]) {
+    const customer = (row: Appointment) => ({ id: row.clientProfileId, name: row.clientName, phone: row.clientPhone });
+    const service = (row: Appointment) => ({ id: row.serviceId, name: row.serviceName, durationMinutes: row.serviceDuration, price: row.servicePrice });
+    const professionals: OperationalProfessional[] = staff.map(person => {
+        const current = rows.find(row => row.status === 'InProgress' && row.professionalId === person.id);
+        return { id: person.id, name: person.name, avatar: person.photoUrl, status: current ? 'OCUPADO' : 'LIVRE', currentCustomerId: current?.clientProfileId, dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 };
+    });
+    const operations: OperationalAttendance[] = rows.filter(row => row.status === 'InProgress' && row.professionalId).map(row => ({
+        id: row.id, professionalId: row.professionalId!, professional: professionals.find(person => person.id === row.professionalId) ?? { id: row.professionalId!, name: row.professionalName ?? 'Profissional', status: 'OCUPADO', dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 }, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), startTime: row.startedAt ?? row.scheduledAt, elapsedMinutes: row.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.startedAt).getTime()) / 60000)) : 0, estimatedTotalMinutes: row.serviceDuration, status: 'EM_ANDAMENTO', delayIndicator: 'ON_TIME', nextAction: 'Finalizar atendimento',
+    }));
+    const queue: OperationalQueueItem[] = queueRows.map((row, index) => ({ id: row.id, position: index + 1, customerId: row.clientProfileId, customer: customer(row), origin: 'AGENDADO', serviceId: row.serviceId, service: service(row), arrivalTime: row.arrivedAt ?? row.scheduledAt, waitingTimeMinutes: row.arrivedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.arrivedAt).getTime()) / 60000)) : 0, preferredProfessionalId: row.professionalId, isPriority: false, status: row.calledAt ? 'CHAMADO' : 'AGUARDANDO' }));
+    const agenda: OperationalAppointment[] = rows.map(row => ({ id: row.id, time: row.scheduledAt, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), professionalId: row.professionalId ?? '', professionalName: row.professionalName ?? 'Sem preferência', status: row.status === 'InProgress' ? 'EM_ATENDIMENTO' : row.status === 'Completed' ? 'FINALIZADO' : row.status === 'Cancelled' ? 'CANCELADO' : row.status === 'NoShow' ? 'AUSENTE' : row.status === 'Confirmed' ? (row.operationalStage === 'Waiting' ? 'CHEGOU' : 'CONFIRMADO') : 'AGENDADO', delayMinutes: 0, hasConflict: false }));
+    const completed = rows.filter(row => row.status === 'Completed');
+    return { professionals, operations, queue, agenda, alerts: [] as OperationalAlert[], summary: { completed: completed.length, waiting: queue.length, inProgress: operations.length, upcoming: rows.filter(row => row.status === 'Pending' || row.operationalStage === 'AwaitingArrival').length, avgWaitingTimeMinutes: queue.length ? Math.round(queue.reduce((sum, item) => sum + item.waitingTimeMinutes, 0) / queue.length) : 0, dailyRevenue: completed.reduce((sum, row) => sum + row.servicePrice + (row.upsellsTotal ?? 0), 0) } as OperationalDaySummary };
 }

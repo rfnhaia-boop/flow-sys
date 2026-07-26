@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAppointment } from '@/types/operational-domain';
+import type { OperationalAppointment } from '@/types/operational-domain';
 import { Calendar, User, Clock, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 

@@ -1,4 +1,4 @@
-import { OperationalProfessional } from '@/types/operational-domain';
+import type { OperationalProfessional } from '@/types/operational-domain';
 import { ProfessionalStatusGrid } from '../../ProfessionalStatusGrid';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';

@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalDaySummary } from '@/types/operational-domain';
+import type { OperationalDaySummary } from '@/types/operational-domain';
 import { motion } from 'framer-motion';
 
 interface OperationalSummaryProps {

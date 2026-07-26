@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAttendance, OperationalQueueItem, OperationalDaySummary } from '@/types/operational-domain';
+import type { OperationalAttendance, OperationalQueueItem, OperationalDaySummary } from '@/types/operational-domain';
 import { Plus, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 

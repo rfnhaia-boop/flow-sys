@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalProfessional } from '@/types/operational-domain';
+import type { OperationalProfessional } from '@/types/operational-domain';
 import { motion } from 'framer-motion';
 import { Clock, Scissors, Coffee, CheckCircle2, AlertTriangle } from 'lucide-react';
 

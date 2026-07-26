@@ -1,6 +1,6 @@
 'use client';
 
-import { OperationalAppointment, OperationalProfessional } from '@/types/operational-domain';
+import type { OperationalAppointment, OperationalProfessional } from '@/types/operational-domain';
 import { ChevronLeft, ChevronRight, X, Calendar as CalendarIcon } from 'lucide-react';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
