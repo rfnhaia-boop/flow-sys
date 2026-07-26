@@ -24,9 +24,10 @@ interface Props {
     onComplete: (id: string) => Promise<void>;
     onAddService: () => void;
     canComplete: boolean;
+    onCancel: (id: string) => Promise<void>;
 }
 
-export function OperationalModeShell({ operations, queue, agenda, professionals, summary, onQuickAction, onCall, onStart, onNoShow, pendingAppointmentId, onComplete, onAddService, canComplete }: Props) {
+export function OperationalModeShell({ operations, queue, agenda, professionals, summary, onQuickAction, onCall, onStart, onNoShow, pendingAppointmentId, onComplete, onAddService, canComplete, onCancel }: Props) {
     const [activePanel, setActivePanel] = useState<'queue' | 'agenda' | 'team' | 'action' | 'bg' | null>(null);
     const [actionId, setActionId] = useState<string | null>(null);
     const [selectedBg, setSelectedBg] = useState<string>('default');
@@ -144,7 +145,7 @@ export function OperationalModeShell({ operations, queue, agenda, professionals,
             {/* Modais Centralizados (Ícones) */}
             <AdaptiveTeamPanel isOpen={activePanel === 'team'} onClose={closePanels} professionals={professionals} />
             <AdaptiveQueuePanel isOpen={activePanel === 'queue'} onClose={closePanels} queue={queue} onCall={onCall} onStart={onStart} onNoShow={onNoShow} pendingId={pendingAppointmentId} />
-            <AdaptiveAgendaPanel isOpen={activePanel === 'agenda'} onClose={closePanels} agenda={agenda} professionals={professionals} />
+            <AdaptiveAgendaPanel isOpen={activePanel === 'agenda'} onClose={closePanels} agenda={agenda} professionals={professionals} onStart={onStart} onComplete={onComplete} onCancel={onCancel} onOpenAgenda={onAddService} pendingAppointmentId={pendingAppointmentId} canComplete={canComplete} />
             <AdaptiveActionPanel
                 isOpen={activePanel === 'action'}
                 actionId={actionId}

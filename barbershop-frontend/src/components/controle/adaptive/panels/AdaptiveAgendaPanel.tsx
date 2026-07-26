@@ -14,9 +14,15 @@ interface Props {
     agenda: OperationalAppointment[];
     professionals?: OperationalProfessional[];
     isEmbedded?: boolean;
+    onStart: (id: string) => Promise<void>;
+    onComplete: (id: string) => Promise<void>;
+    onCancel: (id: string) => Promise<void>;
+    onOpenAgenda: () => void;
+    pendingAppointmentId?: string | null;
+    canComplete: boolean;
 }
 
-export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [], isEmbedded = false }: Props) {
+export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [], isEmbedded = false, onStart, onComplete, onCancel, onOpenAgenda, pendingAppointmentId, canComplete }: Props) {
     const panelRef = useRef<HTMLDivElement>(null);
     const [viewMode, setViewMode] = useState<'timeline' | 'grid' | 'calendar'>('timeline');
 
@@ -49,9 +55,9 @@ export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [
                             <List className="w-4 h-4" />
                         </button>
                         <button 
-                            onClick={() => setViewMode('calendar')}
-                            className={`p-1.5 rounded-md flex items-center justify-center transition-colors ${viewMode === 'calendar' ? 'bg-cyan-500 text-black shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
-                            title="Visão Mensal"
+                            disabled
+                            className="p-1.5 rounded-md flex items-center justify-center text-gray-600 cursor-not-allowed"
+                            title="Visão mensal indisponível até existir consulta real por período"
                         >
                             <CalendarIcon className="w-4 h-4" />
                         </button>
@@ -84,7 +90,7 @@ export function AdaptiveAgendaPanel({ isOpen, onClose, agenda, professionals = [
             {viewMode === 'timeline' ? (
                 <DailyAgendaTimeline agenda={agenda} />
             ) : viewMode === 'grid' && professionals.length > 0 ? (
-                <DailyAgendaGrid agenda={agenda} professionals={professionals} />
+                <DailyAgendaGrid agenda={agenda} professionals={professionals} onStart={onStart} onComplete={onComplete} onCancel={onCancel} onOpenAgenda={onOpenAgenda} pendingAppointmentId={pendingAppointmentId} canComplete={canComplete} />
             ) : (
                 <MonthlyAgendaCalendar agenda={agenda} professionals={professionals} />
             )}

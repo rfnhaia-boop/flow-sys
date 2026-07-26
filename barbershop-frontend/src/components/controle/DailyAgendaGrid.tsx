@@ -8,9 +8,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 interface Props {
     agenda: OperationalAppointment[];
     professionals: OperationalProfessional[];
+    onStart: (id: string) => Promise<void>;
+    onComplete: (id: string) => Promise<void>;
+    onCancel: (id: string) => Promise<void>;
+    onOpenAgenda: () => void;
+    pendingAppointmentId?: string | null;
+    canComplete: boolean;
 }
 
-export function DailyAgendaGrid({ agenda, professionals }: Props) {
+export function DailyAgendaGrid({ agenda, professionals, onStart, onComplete, onCancel, onOpenAgenda, pendingAppointmentId, canComplete }: Props) {
     const [selectedAppt, setSelectedAppt] = useState<OperationalAppointment | null>(null);
 
     // Definir os horarios (09:00 ate 19:00, de 30 em 30 min)
@@ -252,11 +258,13 @@ export function DailyAgendaGrid({ agenda, professionals }: Props) {
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3 mt-4">
-                                    {selectedAppt.status !== 'EM_ATENDIMENTO' && (
+                                    {selectedAppt.status === 'CHAMADO' && (
                                         <motion.button 
                                             whileHover={{ scale: 1.02 }}
                                             whileTap={{ scale: 0.98 }}
-                                            className="col-span-2 flex items-center justify-center gap-2 px-4 py-4 bg-gradient-to-r from-cyan-500 to-cyan-400 text-black rounded-full font-black tracking-widest uppercase transition-all shadow-[0_0_40px_rgba(34,211,238,0.3)] hover:shadow-[0_0_60px_rgba(34,211,238,0.5)]"
+                                            onClick={() => void onStart(selectedAppt.id)}
+                                            disabled={pendingAppointmentId === selectedAppt.id}
+                                            className="col-span-2 flex items-center justify-center gap-2 px-4 py-4 bg-gradient-to-r from-cyan-500 to-cyan-400 text-black rounded-full font-black tracking-widest uppercase transition-all shadow-[0_0_40px_rgba(34,211,238,0.3)] hover:shadow-[0_0_60px_rgba(34,211,238,0.5)] disabled:opacity-40"
                                         >
                                             <Play className="w-5 h-5 fill-black" />
                                             INICIAR ATENDIMENTO
@@ -266,7 +274,9 @@ export function DailyAgendaGrid({ agenda, professionals }: Props) {
                                         <motion.button 
                                             whileHover={{ scale: 1.02 }}
                                             whileTap={{ scale: 0.98 }}
-                                            className="col-span-2 flex items-center justify-center gap-2 px-4 py-4 bg-gradient-to-r from-green-500 to-green-400 text-black rounded-full font-black tracking-widest uppercase transition-all shadow-[0_0_40px_rgba(34,197,94,0.3)] hover:shadow-[0_0_60px_rgba(34,197,94,0.5)]"
+                                            onClick={() => void onComplete(selectedAppt.id)}
+                                            disabled={!canComplete || pendingAppointmentId === selectedAppt.id}
+                                            className="col-span-2 flex items-center justify-center gap-2 px-4 py-4 bg-gradient-to-r from-green-500 to-green-400 text-black rounded-full font-black tracking-widest uppercase transition-all shadow-[0_0_40px_rgba(34,197,94,0.3)] hover:shadow-[0_0_60px_rgba(34,197,94,0.5)] disabled:opacity-40"
                                         >
                                             <CheckSquare className="w-5 h-5" />
                                             FINALIZAR
@@ -275,6 +285,7 @@ export function DailyAgendaGrid({ agenda, professionals }: Props) {
                                     <motion.button 
                                         whileHover={{ scale: 1.05 }}
                                         whileTap={{ scale: 0.95 }}
+                                        onClick={onOpenAgenda}
                                         className="flex items-center justify-center gap-2 px-4 py-3 bg-white/5 hover:bg-white/10 text-white rounded-full font-bold transition-all text-sm border border-white/10 backdrop-blur-md"
                                     >
                                         Editar
@@ -282,7 +293,9 @@ export function DailyAgendaGrid({ agenda, professionals }: Props) {
                                     <motion.button 
                                         whileHover={{ scale: 1.05 }}
                                         whileTap={{ scale: 0.95 }}
-                                        className="flex items-center justify-center gap-2 px-4 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-full font-bold transition-all text-sm border border-red-500/20 backdrop-blur-md"
+                                        onClick={() => void onCancel(selectedAppt.id)}
+                                        disabled={pendingAppointmentId === selectedAppt.id || selectedAppt.status === 'FINALIZADO' || selectedAppt.status === 'CANCELADO'}
+                                        className="flex items-center justify-center gap-2 px-4 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-full font-bold transition-all text-sm border border-red-500/20 backdrop-blur-md disabled:opacity-40"
                                     >
                                         Cancelar
                                     </motion.button>

@@ -78,7 +78,7 @@ export function CentralOperacionalPage() {
                 break;
         }
     };
-    const handleAppointmentAction = async (id: string, action: 'call' | 'start' | 'noShow' | 'complete') => {
+    const handleAppointmentAction = async (id: string, action: 'call' | 'start' | 'noShow' | 'complete' | 'cancel') => {
         if (pendingAppointmentId) return;
         setPendingAppointmentId(id);
         try {
@@ -86,7 +86,8 @@ export function CentralOperacionalPage() {
             if (action === 'start') await appointmentsApi.start(id);
             if (action === 'noShow') await appointmentsApi.noShow(id);
             if (action === 'complete') await appointmentsApi.complete(id);
-            toast.success(action === 'call' ? 'Cliente chamado.' : action === 'start' ? 'Atendimento iniciado.' : action === 'complete' ? 'Atendimento finalizado.' : 'Marcado como não compareceu.');
+            if (action === 'cancel') await appointmentsApi.cancel(id);
+            toast.success(action === 'call' ? 'Cliente chamado.' : action === 'start' ? 'Atendimento iniciado.' : action === 'complete' ? 'Atendimento finalizado.' : action === 'cancel' ? 'Agendamento cancelado.' : 'Marcado como não compareceu.');
             refreshOperationalData();
         } catch (error) {
             toast.error(getErrorMessage(error, 'Não foi possível atualizar o atendimento.'));
@@ -148,6 +149,7 @@ export function CentralOperacionalPage() {
                     onComplete={(id) => handleAppointmentAction(id, 'complete')}
                     onAddService={() => navigate('/agenda')}
                     canComplete={isBarber}
+                    onCancel={(id) => handleAppointmentAction(id, 'cancel')}
                 />
             )}
                 <OperationalModeSwitcher
