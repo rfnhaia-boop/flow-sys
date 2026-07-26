@@ -55,10 +55,15 @@ public class StaffController(
         var professionals = await db.Set<Professional>()
             .Where(p => p.BarberProfileId == barberProfileId && p.IsActive)
             .OrderBy(p => p.Name)
-            .Select(p => new { id = p.Id, name = p.Name, photoUrl = p.PhotoUrl })
+            .Select(p => new { p.Id, p.Name, p.PhotoUrl, p.OperationalStatus })
             .ToListAsync(ct);
 
-        return Ok(new { barberProfileId, shopName, professionals });
+        return Ok(new
+        {
+            barberProfileId,
+            shopName,
+            professionals = professionals.Select(p => new { id = p.Id, name = p.Name, photoUrl = p.PhotoUrl, operationalStatus = p.OperationalStatus.ToString() })
+        });
     }
 
     [HttpGet("receptionists")]

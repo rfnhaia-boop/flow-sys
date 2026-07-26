@@ -51,6 +51,10 @@ public enum OperationalJourneyStatus { Active, Ended }
 
 public enum OperationalCashMovementType { Entry, Withdrawal }
 
+// Presença do profissional no dia. É independente da Jornada Operacional da
+// barbearia, que controla exclusivamente a abertura e o caixa da unidade.
+public enum ProfessionalOperationalStatus { Offline, Available, Paused }
+
 public enum DayOfWeekEnum
 {
     Sunday = 0,

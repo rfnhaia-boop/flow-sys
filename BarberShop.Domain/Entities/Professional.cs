@@ -1,4 +1,5 @@
 using BarberShop.Domain.Common;
+using BarberShop.Domain.Enums;
 
 namespace BarberShop.Domain.Entities;
 
@@ -12,6 +13,7 @@ public class Professional : BaseEntity
     public decimal ProductCommissionPercent { get; private set; }
     public decimal ServiceCommissionPercent { get; private set; }
     public decimal MonthlyGoal { get; private set; }
+    public ProfessionalOperationalStatus OperationalStatus { get; private set; } = ProfessionalOperationalStatus.Offline;
 
     public BarberProfile BarberProfile { get; private set; } = null!;
     public User? User { get; private set; }
@@ -61,6 +63,12 @@ public class Professional : BaseEntity
     {
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), "A meta não pode ser negativa.");
         MonthlyGoal = amount;
+        SetUpdated();
+    }
+
+    public void SetOperationalStatus(ProfessionalOperationalStatus status)
+    {
+        OperationalStatus = status;
         SetUpdated();
     }
 }

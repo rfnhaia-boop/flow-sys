@@ -550,9 +550,26 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
             professional.ProductCommissionPercent,
             professional.ServiceCommissionPercent,
             professional.MonthlyGoal,
+            operationalStatus = professional.OperationalStatus.ToString(),
             barberProfileId = professional.BarberProfileId,
             shopName = professional.BarberProfile.ShopName,
         });
+    }
+
+    [HttpPut("me/operational-status")]
+    [Authorize(Roles = "Professional")]
+    public async Task<IActionResult> SetMyOperationalStatus([FromBody] SetOperationalStatusInput input, [FromServices] AppDbContext db, CancellationToken ct)
+    {
+        if (!Enum.TryParse<ProfessionalOperationalStatus>(input.Status, ignoreCase: true, out var status))
+            return BadRequest("Status operacional inválido.");
+
+        var professional = await db.Set<Professional>().FirstOrDefaultAsync(p => p.UserId == UserId, ct);
+        if (professional == null) return NotFound("Acesso de profissional não encontrado.");
+
+        professional.SetOperationalStatus(status);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { operationalStatus = professional.OperationalStatus.ToString() });
     }
 
     [HttpPut("me/goal")]
@@ -709,3 +726,5 @@ public record ResetProfessionalPasswordInput(string Password);
 public record SetServiceCommissionInput(decimal? ServiceCommissionPercent);
 
 public record SetGoalInput(decimal Amount);
+
+public record SetOperationalStatusInput(string Status);
