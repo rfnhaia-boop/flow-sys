@@ -252,10 +252,10 @@ function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff
     const completed = rows.filter(row => row.status === 'Completed');
     const alerts: OperationalAlert[] = [
         ...queue.filter(item => item.status === 'AGUARDANDO' && item.waitingTimeMinutes >= 15).map(item => ({
-            id: `wait-${item.id}`, severity: item.waitingTimeMinutes >= 30 ? 'CRITICAL' : 'WARNING', title: 'Cliente aguardando', description: `${item.customer.name} aguarda há ${item.waitingTimeMinutes} minutos.`, time: format(new Date(item.arrivalTime), 'HH:mm'), suggestedAction: 'Chamar cliente',
+            id: `wait-${item.id}`, severity: item.waitingTimeMinutes >= 30 ? 'CRITICAL' as const : 'WARNING' as const, title: 'Cliente aguardando', description: `${item.customer.name} aguarda há ${item.waitingTimeMinutes} minutos.`, time: format(new Date(item.arrivalTime), 'HH:mm'), suggestedAction: 'Chamar cliente',
         })),
         ...operations.filter(item => item.delayIndicator !== 'ON_TIME').map(item => ({
-            id: `delay-${item.id}`, severity: item.delayIndicator === 'CRITICAL' ? 'CRITICAL' : 'WARNING', title: 'Atendimento acima do previsto', description: `${item.professional.name} está atendendo ${item.customer.name} além do tempo estimado.`, time: format(new Date(item.startTime), 'HH:mm'), suggestedAction: 'Ver atendimento',
+            id: `delay-${item.id}`, severity: item.delayIndicator === 'CRITICAL' ? 'CRITICAL' as const : 'WARNING' as const, title: 'Atendimento acima do previsto', description: `${item.professional.name} está atendendo ${item.customer.name} além do tempo estimado.`, time: format(new Date(item.startTime), 'HH:mm'), suggestedAction: 'Ver atendimento',
         })),
     ];
     return { professionals, operations, queue, agenda, alerts, summary: { completed: officialSummary?.completedAppointments ?? completed.length, waiting: queue.length, inProgress: operations.length, upcoming: rows.filter(row => row.status === 'Pending' || row.operationalStage === 'AwaitingArrival').length, avgWaitingTimeMinutes: queue.length ? Math.round(queue.reduce((sum, item) => sum + item.waitingTimeMinutes, 0) / queue.length) : 0, dailyRevenue: officialSummary?.totalRevenue ?? completed.reduce((sum, row) => sum + row.servicePrice + (row.upsellsTotal ?? 0), 0) } as OperationalDaySummary };
