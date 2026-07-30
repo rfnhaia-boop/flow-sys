@@ -19,6 +19,7 @@ public class OperationalJourneysController(
     private Guid UserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet("current")]
+    [Authorize(Roles = "Barber,Receptionist,Professional")]
     public async Task<ActionResult<OperationalJourneyDto>> GetCurrent(CancellationToken ct)
     {
         try
@@ -54,6 +55,10 @@ public class OperationalJourneysController(
         catch (OperationalJourneyAlreadyActiveException)
         {
             return Conflict(new { message = "Já existe uma jornada operacional ativa para esta barbearia.", code = "OPERATIONAL_JOURNEY_ALREADY_ACTIVE" });
+        }
+        catch (OnboardingNotCompletedException exception)
+        {
+            return Conflict(new { message = exception.Message, code = "ONBOARDING_NOT_COMPLETED" });
         }
     }
 

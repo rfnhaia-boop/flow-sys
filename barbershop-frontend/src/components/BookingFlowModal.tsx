@@ -93,6 +93,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [selectedUpsells, setSelectedUpsells] = useState<Set<string>>(new Set());
   const [selectedUserCouponId, setSelectedUserCouponId] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const today = startOfToday();
   const dates = Array.from({ length: 14 }).map((_, i) => addDays(today, i));
@@ -131,6 +132,9 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
 
   const applicableCoupons = (myCoupons || []).filter(
     (uc: UserCouponItem) => uc.status === 0 && (!uc.coupon.targetBarberId || uc.coupon.targetBarberId === barberInfo?.id)
+      // Cupom travado num serviço específico só aparece como opção quando o cliente escolheu
+      // exatamente esse serviço — evita aplicar "corte grátis" em outro serviço maior sem querer.
+      && (!uc.coupon.targetServiceId || uc.coupon.targetServiceId === selectedServiceId)
   );
 
   const selectedProfessional = professionals?.find(p => p.id === selectedProfessionalId);
@@ -154,6 +158,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
       appointmentsApi.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-appointments'] });
+      setConfirmError(null);
       setStep('success');
     },
     onError: (err: unknown) => {
@@ -163,10 +168,11 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
         if (typeof raw === 'string') msg = raw;
         else if (isErrorPayload(raw) && typeof raw.message === 'string') msg = raw.message;
         else if (isErrorPayload(raw) && typeof raw.title === 'string') msg = raw.title;
-        else if (err.response?.status === 403) msg = 'Sem permissão. Faça login como cliente.';
+        else if (err.response?.status === 403) msg = 'Esta conta está logada como profissional/dono, não como cliente. Saia e entre com uma conta de cliente pra conseguir agendar.';
         else if (err.response?.status === 401) msg = 'Sessão expirada. Faça login novamente.';
       }
-      toast.error(msg);
+      setConfirmError(msg);
+      toast.error(msg, { duration: 7000 });
     },
   });
 
@@ -191,6 +197,12 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const handleConfirm = () => {
     if (!user) {
       setShowAuthPopup(true);
+      return;
+    }
+    if (user.userType !== 'Client') {
+      const msg = 'Esta conta está logada como profissional/dono, não como cliente. Saia e entre com uma conta de cliente pra conseguir agendar.';
+      setConfirmError(msg);
+      toast.error(msg, { duration: 7000 });
       return;
     }
     if (!selectedServiceId || !selectedTime) return;
@@ -258,7 +270,10 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const selectedUserCoupon = applicableCoupons.find((uc: UserCouponItem) => uc.id === selectedUserCouponId);
   const couponDiscount = selectedUserCoupon ? (() => {
     const c = selectedUserCoupon.coupon;
-    const raw = c.discountType === 0 ? Math.round(grandTotal * (c.discountValue / 100) * 100) / 100
+    // Cupom travado num serviço específico incide só sobre o preço daquele serviço, não sobre
+    // o total com upsells — senão "corte grátis" zerava o carrinho inteiro.
+    const eligibleAmount = c.targetServiceId ? Number(selectedService?.price || 0) : grandTotal;
+    const raw = c.discountType === 0 ? Math.round(eligibleAmount * (c.discountValue / 100) * 100) / 100
       : c.discountType === 2 ? Number(selectedService?.price || 0)
       : c.discountValue;
     return Math.min(raw, grandTotal);
@@ -925,6 +940,13 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
             R$ {finalTotal.toFixed(2)}
           </span>
         </div>
+
+        {confirmError && (
+          <div className="relative z-10 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-950/40 px-3 py-2.5 text-[11px] leading-snug text-red-300 font-sans">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+            <span>{confirmError}</span>
+          </div>
+        )}
 
         <motion.button
           whileHover={{ scale: 1.025, boxShadow: `0 15px 35px rgba(${themeAccentRgb}, 0.5)` }}

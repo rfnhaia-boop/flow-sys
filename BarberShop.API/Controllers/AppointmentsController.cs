@@ -30,6 +30,14 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
         return Ok(result);
     }
 
+    [HttpPost("scheduled")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<AppointmentDto>> CreateScheduledForClient([FromBody] CreateScheduledAppointmentDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.CreateScheduledForClientAsync(UserId, dto, ct);
+        return Ok(result);
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<AppointmentDto>> GetById(Guid id, CancellationToken ct)
     {

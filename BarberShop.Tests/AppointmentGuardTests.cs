@@ -67,8 +67,14 @@ public class AppointmentGuardTests
         Assert.Equal(AppointmentStatus.Cancelled, reloaded!.Status);
     }
 
+    // Encaixe (walk-in) não força mais InProgress na criação — o cliente chegou fisicamente e entra
+    // na fila (Confirmado + check-in), igual um agendamento marcado que acabou de chegar. Quem
+    // decide quando o atendimento de fato começa é o fluxo já existente de fila/chamar/iniciar
+    // (StartAsync/ProfessionalStartAsync), que já é o ponto real de proteção contra dois
+    // atendimentos simultâneos pro mesmo profissional — não a criação do encaixe.
+
     [Fact]
-    public async Task CreateWalkIn_ComProfissionalOcupado_LancaErroENaoCriaSegundoAtendimento()
+    public async Task CreateWalkIn_ComProfissionalOcupado_EntraNaFilaSemErro()
     {
         var (db, connection) = TestFixture.CreateDb();
         await using var _ = connection;
@@ -82,17 +88,18 @@ public class AppointmentGuardTests
         var now = DateTime.UtcNow;
         await TestFixture.SeedAppointmentAsync(db, clientProfileId, barber.Id, svc.Id, now, 60, pro.Id, AppointmentStatus.Confirmed);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateWalkInAsync(
+        var result = await service.CreateWalkInAsync(
             barber.UserId,
             new CreateWalkInAppointmentDto("Walk-in", "11977776666", svc.Id, null, pro.Id),
-            CancellationToken.None));
+            CancellationToken.None);
 
+        Assert.Equal("Confirmed", result.Status); // entrou na fila, não foi recusado
         var total = await db.Appointments.CountAsync(a => a.ProfessionalId == pro.Id);
-        Assert.Equal(1, total); // só o agendamento seedado — o walk-in não foi criado
+        Assert.Equal(2, total); // o agendamento seedado + o walk-in, os dois coexistindo na fila
     }
 
     [Fact]
-    public async Task CreateWalkIn_SemConflito_Funciona()
+    public async Task CreateWalkIn_SemConflito_EntraNaFilaComCheckIn()
     {
         var (db, connection) = TestFixture.CreateDb();
         await using var _ = connection;
@@ -104,11 +111,12 @@ public class AppointmentGuardTests
         var dto = new CreateWalkInAppointmentDto("Cliente Novo", "11966665555", svc.Id, null, pro.Id);
         var result = await service.CreateWalkInAsync(barber.UserId, dto, CancellationToken.None);
 
-        Assert.Equal("InProgress", result.Status);
+        Assert.Equal("Confirmed", result.Status);
+        Assert.NotNull(result.ArrivedAt); // check-in automático — já está "aguardando"
     }
 
     [Fact]
-    public async Task ProfessionalCreateWalkIn_ComConflito_LancaErro()
+    public async Task ProfessionalCreateWalkIn_ComProfissionalOcupado_EntraNaFilaSemErro()
     {
         var (db, connection) = TestFixture.CreateDb();
         await using var _ = connection;
@@ -128,10 +136,13 @@ public class AppointmentGuardTests
         var now = DateTime.UtcNow;
         await TestFixture.SeedAppointmentAsync(db, occupyingClientProfileId, barber.Id, svc.Id, now, 60, pro.Id, AppointmentStatus.InProgress);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ProfessionalCreateWalkInAsync(
+        var result = await service.ProfessionalCreateWalkInAsync(
             proUser.Id,
             new CreateWalkInAppointmentDto("Outro Cliente", "11944443333", svc.Id, null),
-            CancellationToken.None));
+            CancellationToken.None);
+
+        Assert.Equal("Confirmed", result.Status);
+        Assert.NotNull(result.ArrivedAt);
     }
 
     [Fact]
@@ -190,9 +201,12 @@ public class AppointmentGuardTests
     // precisa existir como checagem complementar nas operações de ocupação imediata.
 
     [Fact]
-    public async Task CreateWalkIn_ComAtendimentoAtrasadoJaForaDaJanelaOriginal_BloqueiaNovoWalkIn()
+    public async Task CreateWalkIn_ComAtendimentoAtrasadoJaForaDaJanelaOriginal_EntraNaFilaMasNaoConsegueSerIniciado()
     {
-        // Caso 1 — atendimento atrasado bloqueia walk-in imediato.
+        // Caso 1 (redesenhado) — o encaixe não é mais recusado na criação: o cliente entra na fila
+        // normalmente mesmo com o profissional atrasado num InProgress antigo. A proteção contra
+        // dois atendimentos simultâneos continua existindo — só que agora no ponto certo, quando
+        // alguém tenta de fato INICIAR esse atendimento (StartAsync), não na criação do encaixe.
         var (db, connection) = TestFixture.CreateDb();
         await using var _ = connection;
         var service = TestFixture.BuildService(db);
@@ -209,13 +223,20 @@ public class AppointmentGuardTests
         await TestFixture.SeedAppointmentAsync(db, clientProfileId, barber.Id, svc.Id,
             scheduledAtMuitoAtrasado, 30, pro.Id, AppointmentStatus.InProgress);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateWalkInAsync(
+        var novoEncaixe = await service.CreateWalkInAsync(
             barber.UserId,
             new CreateWalkInAppointmentDto("Walk-in Enquanto Atrasado", "11911112222", svc.Id, null, pro.Id),
-            CancellationToken.None));
+            CancellationToken.None);
+
+        Assert.Equal("Confirmed", novoEncaixe.Status); // entrou na fila, sem erro
+
+        // Mas iniciar esse atendimento de fato continua bloqueado enquanto o profissional
+        // ainda está ocupado com o InProgress atrasado.
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.StartAsync(novoEncaixe.Id, barber.UserId, CancellationToken.None));
 
         var emAndamento = await db.Appointments.CountAsync(a => a.ProfessionalId == pro.Id && a.Status == AppointmentStatus.InProgress);
-        Assert.Equal(1, emAndamento); // continua só o atendimento atrasado original — walk-in não foi criado
+        Assert.Equal(1, emAndamento); // continua só o atendimento atrasado original — o novo não foi iniciado
     }
 
     [Fact]
@@ -414,6 +435,6 @@ public class AppointmentGuardTests
             new CreateWalkInAppointmentDto("Walk-in Barbearia B", "11933334444", svcB.Id, null, proB.Id),
             CancellationToken.None);
 
-        Assert.Equal("InProgress", result.Status);
+        Assert.Equal("Confirmed", result.Status);
     }
 }

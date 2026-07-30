@@ -27,6 +27,7 @@ public interface IAppointmentService
 {
     Task<AppointmentDto> CreateAsync(Guid clientUserId, CreateAppointmentDto dto, CancellationToken ct = default);
     Task<AppointmentDto> CreateWalkInAsync(Guid barberUserId, CreateWalkInAppointmentDto dto, CancellationToken ct = default);
+    Task<AppointmentDto> CreateScheduledForClientAsync(Guid barberUserId, CreateScheduledAppointmentDto dto, CancellationToken ct = default);
     Task<AppointmentDto> SellProductAsync(Guid appointmentId, Guid barberUserId, Guid productId, CancellationToken ct = default);
     Task<AppointmentDto> AssignProfessionalAsync(Guid appointmentId, Guid barberUserId, Guid? professionalId, CancellationToken ct = default);
     Task<AppointmentDto> RemoveSaleItemAsync(Guid appointmentId, Guid barberUserId, Guid itemId, CancellationToken ct = default);

@@ -22,8 +22,10 @@ export function LiveOperationBoard({ operations, onComplete, onAddService, pendi
         );
     }
 
+    const isSingle = operations.length === 1;
+
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className={isSingle ? 'flex justify-center' : 'grid grid-cols-1 lg:grid-cols-2 gap-6'}>
             {operations.map((op, i) => {
                 const isCritical = op.delayIndicator === 'CRITICAL';
                 const isDelayed = op.delayIndicator === 'DELAYED';
@@ -41,8 +43,10 @@ export function LiveOperationBoard({ operations, onComplete, onAddService, pendi
                         whileHover={{ y: -2 }}
                         transition={{ delay: i * 0.1, duration: 0.3 }}
                         className={`relative p-6 rounded-3xl bg-[#0a0a0a]/50 backdrop-blur-2xl border flex flex-col overflow-hidden transition-all duration-300 ${
+                            isSingle ? 'w-full max-w-md' : ''
+                        } ${
                             isCritical ? 'border-red-500/40 shadow-[0_8px_32px_rgba(239,68,68,0.15)]' :
-                            isDelayed ? 'border-yellow-500/30 shadow-[0_8px_32px_rgba(234,179,8,0.1)]' : 
+                            isDelayed ? 'border-yellow-500/30 shadow-[0_8px_32px_rgba(234,179,8,0.1)]' :
                             'border-white/5 hover:border-white/10 hover:shadow-[0_8px_32px_rgba(255,255,255,0.02)]'
                         }`}
                     >

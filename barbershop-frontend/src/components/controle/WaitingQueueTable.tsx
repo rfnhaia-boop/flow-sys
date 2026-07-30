@@ -3,6 +3,7 @@
 import type { OperationalQueueItem } from '@/types/operational-domain';
 import { UserPlus, X, User, BellRing } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { format } from 'date-fns';
 
 interface WaitingQueueTableProps {
     queue: OperationalQueueItem[];
@@ -86,12 +87,13 @@ export function WaitingQueueTable({ queue, onCall, onStart, onNoShow, pendingId 
                             {/* Hora de Chegada Discreta */}
                             <div className="text-right pr-4 hidden sm:block">
                                 <p className="text-[10px] text-gray-500 font-bold uppercase mb-0.5">Chegada</p>
-                                <p className="text-sm font-bold text-gray-300">{item.arrivalTime}</p>
+                                <p className="text-sm font-bold text-gray-300">{format(new Date(item.arrivalTime), 'HH:mm')}</p>
                             </div>
                         </div>
 
-                        {/* Ações Rápidas (Integração Orgânica) */}
-                        <div className={`absolute inset-y-0 right-0 flex items-center justify-end pr-4 pl-24 bg-gradient-to-l from-black via-black/80 to-transparent transition-opacity duration-300 ${isCalling ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto'}`}>
+                        {/* Ações Rápidas — sempre visíveis e clicáveis (não dependem de :hover,
+                            que nunca dispara em tablet/touch, o principal dispositivo usado na recepção) */}
+                        <div className="static sm:absolute sm:inset-y-0 sm:right-0 flex items-center justify-end sm:pr-4 sm:pl-24 sm:bg-gradient-to-l sm:from-black sm:via-black/80 sm:to-transparent mt-3 sm:mt-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-white/5 opacity-100 pointer-events-auto">
                             {isCalling ? (
                                 <div className="flex items-center gap-2 text-cyan-400 font-black px-5 py-2.5 bg-cyan-500/10 rounded-full border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.3)]">
                                     <BellRing className="w-4 h-4 animate-bounce" /> PROCESSANDO...

@@ -50,7 +50,7 @@ export function Navbar() {
   return (
     <nav
       translate="no"
-      className="sticky top-0 z-50"
+      className="fixed inset-x-0 top-0 z-50"
       style={{
         background: 'rgba(12,11,9,0.94)',
         borderBottom: '1px solid rgba(255,255,255,0.06)',

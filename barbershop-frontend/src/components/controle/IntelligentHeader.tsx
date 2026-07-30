@@ -1,8 +1,9 @@
 'use client';
 
 import type { OperationalAttendance, OperationalQueueItem, OperationalDaySummary } from '@/types/operational-domain';
-import { Plus, ChevronDown } from 'lucide-react';
+import { Plus, ChevronDown, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 
 interface Props {
     operations: OperationalAttendance[];
@@ -28,8 +29,14 @@ export function IntelligentHeader({ operations, queue, summary, onNewAction }: P
 
     return (
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 py-3 px-5 bg-black/40 backdrop-blur-md rounded-2xl border border-white/5 shadow-lg transition-all duration-300">
-            
+
             <div className="flex items-center gap-4">
+                <Link
+                    to="/dashboard"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-white/5 hover:bg-white/10 border border-white/5 transition-all shrink-0"
+                >
+                    <ArrowLeft className="w-3.5 h-3.5" /> <span className="hidden md:inline">Voltar</span>
+                </Link>
                 <AnimatePresence mode="wait">
                     {alertMessage ? (
                         <motion.div 

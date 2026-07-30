@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw, LayoutDashboard } from 'lucide-react';
+import { RefreshCw, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface OperationalHeaderProps {
@@ -18,11 +18,19 @@ export function OperationalHeader({ onRefresh, isRefreshing }: OperationalHeader
     return (
         <header className="sticky top-0 z-40 bg-black/60 backdrop-blur-2xl border-b border-white/5">
             <div className="max-w-screen-2xl mx-auto px-6 py-4 flex items-center justify-between flex-wrap gap-4">
-                <div className="flex flex-col">
-                    <h1 className="text-2xl font-black bg-gradient-to-r from-white via-gray-200 to-gray-500 bg-clip-text text-transparent capitalize tracking-tight">
-                        {today}
-                    </h1>
-                    <p className="text-sm text-gray-400 font-medium">Barbearia Principal • Aberto até as 20:00</p>
+                <div className="flex items-center gap-4">
+                    <Link
+                        to="/dashboard"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-white/5 hover:bg-white/10 border border-white/5 transition-all shrink-0"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" /> Voltar
+                    </Link>
+                    <div className="flex flex-col">
+                        <h1 className="text-2xl font-black bg-gradient-to-r from-white via-gray-200 to-gray-500 bg-clip-text text-transparent capitalize tracking-tight">
+                            {today}
+                        </h1>
+                        <p className="text-sm text-gray-400 font-medium">Barbearia Principal • Aberto até as 20:00</p>
+                    </div>
                 </div>
 
                 <div className="flex items-center gap-4">

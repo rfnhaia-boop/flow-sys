@@ -8,7 +8,7 @@ import {
   ChevronRight, X, Zap, ShoppingBag, Package, ArrowRight, Settings, AlignLeft, User, Ticket,
   Gift, Loader2, Navigation, Crosshair, LogOut, Bell
 } from 'lucide-react';
-import { barbersApi, appointmentsApi, couponsApi, reviewsApi } from '../api/services';
+import { barbersApi, appointmentsApi, couponsApi, reviewsApi, upsellsApi } from '../api/services';
 import type { UserCouponItem } from '../api/services';
 import { CouponTicket } from '../components/CouponTicket';
 import { ReviewPrompt } from '../components/ReviewPrompt';
@@ -17,7 +17,7 @@ import { api } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
 import { format, addDays, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ShoppingBag as ShoppingBagIcon, X as XIcon, ChevronRight as ChevronRightIcon, CheckCircle as CheckCircleIcon, Clock as ClockIcon, Calendar as CalendarIcon, User as UserIcon, Star as StarIcon, Ticket as TicketIcon } from 'lucide-react';
+import { ShoppingBag as ShoppingBagIcon, X as XIcon, ChevronRight as ChevronRightIcon, CheckCircle as CheckCircleIcon, Clock as ClockIcon, Calendar as CalendarIcon, User as UserIcon, Star as StarIcon, Ticket as TicketIcon, Tag as TagIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Service } from '../types';
 import { GlassButton } from '../components/ui/glass-button';
@@ -380,9 +380,23 @@ export function BarberStandalonePage() {
     ? { ...barberBase, ...previewOverrides }
     : barberBase;
 
-  const categories = ["Todos", ...Array.from(new Set(barber?.services?.map((s: any) => s.category || "Corte") || []))];
+  const { data: activeUpsells } = useQuery({
+    queryKey: ['barber-upsells-standalone', id],
+    queryFn: () => upsellsApi.getByBarber(id!),
+    enabled: !isPreview && !!id,
+  });
+  const upsellByServiceId = useMemo(() => {
+    const map = new Map<string, typeof activeUpsells extends (infer U)[] ? U : never>();
+    (activeUpsells || []).forEach(u => { if (u.serviceId) map.set(u.serviceId, u); });
+    return map;
+  }, [activeUpsells]);
+
+  const categories = ["Todos", ...Array.from(new Set(barber?.services?.map((s: any) => s.category || "Corte") || [])), ...(upsellByServiceId.size > 0 ? ["Oferta"] : [])];
   const filteredServices = useMemo(() => {
-    const filtered = barber?.services?.filter((s: any) => selectedCategory === "Todos" || (s.category || "Corte") === selectedCategory) || [];
+    const filtered = barber?.services?.filter((s: any) =>
+      selectedCategory === "Todos" ||
+      (selectedCategory === "Oferta" ? upsellByServiceId.has(s.id) : (s.category || "Corte") === selectedCategory)
+    ) || [];
     const order: string[] = previewOverrides.serviceOrder || [];
     if (order.length === 0) return filtered;
     return [...filtered].sort((a: any, b: any) => {
@@ -393,7 +407,7 @@ export function BarberStandalonePage() {
       if (ib === -1) return -1;
       return ia - ib;
     });
-  }, [barber?.services, selectedCategory, previewOverrides.serviceOrder]);
+  }, [barber?.services, selectedCategory, previewOverrides.serviceOrder, upsellByServiceId]);
 
   const { data: reviewsData } = useQuery({
     queryKey: ['reviews', id],
@@ -1082,6 +1096,7 @@ export function BarberStandalonePage() {
                 {filteredServices.map((s: any, idx: number) => {
                   const serviceImage = s.imageUrl || '/neon_barber_banner.png';
                   const lowerName = (s.name || '').toLowerCase();
+                  const offer = upsellByServiceId.get(s.id);
 
                   return (
                     <motion.div
@@ -1113,21 +1128,38 @@ export function BarberStandalonePage() {
                       <div className="w-full px-1 flex-1 flex flex-col justify-between font-sans">
                         <div>
                           {/* Category Tag */}
-                          <div className="inline-flex items-center gap-1.5 text-[8.5px] text-zinc-400 font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-zinc-900/80 border border-zinc-850 mb-2">
-                            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
-                            {s.category || (lowerName.includes('corte') ? 'Corte' : lowerName.includes('barba') ? 'Barba' : lowerName.includes('sobrancelha') ? 'Sobrancelha' : 'Serviço')}
+                          <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                            <div className="inline-flex items-center gap-1.5 text-[8.5px] text-zinc-400 font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-zinc-900/80 border border-zinc-850">
+                              <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
+                              {s.category || (lowerName.includes('corte') ? 'Corte' : lowerName.includes('barba') ? 'Barba' : lowerName.includes('sobrancelha') ? 'Sobrancelha' : 'Serviço')}
+                            </div>
+                            {offer && (
+                              <div className="inline-flex items-center gap-1 text-[8.5px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full"
+                                style={{ background: `rgba(${accentRgb}, 0.15)`, color: accent, border: `1px solid rgba(${accentRgb}, 0.4)` }}>
+                                <TagIcon size={9} /> -{offer.discountPercent}%
+                              </div>
+                            )}
                           </div>
 
                           <h4 className="font-black text-xs sm:text-sm text-white line-clamp-2 leading-snug group-hover:text-white transition-colors uppercase tracking-wider font-sans">
                             {s.name}
                           </h4>
                         </div>
-                        
+
                         <div className="flex items-center justify-between w-full mt-3 pt-2.5 border-t border-zinc-900">
                           <span className="text-[9px] text-zinc-500 font-black uppercase tracking-wider font-sans">{s.durationMinutes} min</span>
-                          <span className="text-sm sm:text-base font-black font-sans tracking-wider" style={{ color: accent }}>
-                            R$ {s.price.toFixed(0)}
-                          </span>
+                          {offer ? (
+                            <span className="text-right">
+                              <span className="block text-[10px] text-zinc-500 line-through leading-none">R$ {offer.originalPrice.toFixed(0)}</span>
+                              <span className="text-sm sm:text-base font-black font-sans tracking-wider" style={{ color: accent }}>
+                                R$ {offer.finalPrice.toFixed(0)}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-sm sm:text-base font-black font-sans tracking-wider" style={{ color: accent }}>
+                              R$ {s.price.toFixed(0)}
+                            </span>
+                          )}
                         </div>
                       </div>
 

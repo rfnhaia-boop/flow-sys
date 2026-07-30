@@ -14,6 +14,8 @@ public class CouponDto
     public string ColorTheme { get; set; } = string.Empty;
     public Guid? TargetBarberId { get; set; }
     public string? TargetBarberName { get; set; }
+    public Guid? TargetServiceId { get; set; }
+    public string? TargetServiceName { get; set; }
     public bool IsActive { get; set; }
     public int? TotalLimit { get; set; }
 }

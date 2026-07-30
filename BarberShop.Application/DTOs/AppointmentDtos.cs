@@ -82,6 +82,15 @@ public record CreateWalkInAppointmentDto(
     Guid? ProfessionalId = null
 );
 
+public record CreateScheduledAppointmentDto(
+    string ClientName,
+    string? ClientPhone,
+    Guid ServiceId,
+    DateTime ScheduledAt,
+    string? Notes,
+    Guid? ProfessionalId = null
+);
+
 public record AssignProfessionalDto(Guid? ProfessionalId);
 
 public record RescheduleAppointmentDto(DateTime NewScheduledAt);

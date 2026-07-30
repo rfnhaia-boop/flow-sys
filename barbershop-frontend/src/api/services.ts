@@ -74,6 +74,9 @@ export const barbersApi = {
     }).then(r => r.data);
   },
   deletePhoto: (photoId: string) => api.delete(`/barbers/photos/${photoId}`),
+  getOnboardingStatus: () => api.get<{ completed: boolean; isSoloOperation: boolean }>('/barbers/onboarding-status').then(r => r.data),
+  completeOnboarding: (isSoloOperation: boolean) =>
+    api.post<{ completed: boolean; isSoloOperation: boolean }>('/barbers/onboarding/complete', { isSoloOperation }).then(r => r.data),
 };
 
 // Services
@@ -101,6 +104,8 @@ export const appointmentsApi = {
     api.get<TimeSlot[]>('/appointments/slots', { params: { barberProfileId, serviceId, date, professionalId } }).then(r => r.data),
   createWalkIn: (data: { clientName: string; clientPhone?: string; serviceId: string; notes?: string; professionalId?: string }) =>
     api.post<Appointment>('/appointments/walkin', data).then(r => r.data),
+  createScheduledForClient: (data: { clientName: string; clientPhone?: string; serviceId: string; scheduledAt: string; notes?: string; professionalId?: string }) =>
+    api.post<Appointment>('/appointments/scheduled', data).then(r => r.data),
   assignProfessional: (id: string, professionalId: string | null) =>
     api.put<Appointment>(`/appointments/${id}/professional`, { professionalId }).then(r => r.data),
   confirm: (id: string) => api.put<Appointment>(`/appointments/${id}/confirm`).then(r => r.data),
@@ -188,6 +193,7 @@ export interface CreateCouponInput {
   codePrefix: string;
   colorTheme: string;
   totalLimit: number | null;
+  targetServiceId?: string | null;
 }
 
 export interface CouponItem {
@@ -201,6 +207,8 @@ export interface CouponItem {
   colorTheme: string;
   targetBarberId?: string;
   targetBarberName?: string;
+  targetServiceId?: string;
+  targetServiceName?: string;
   isActive: boolean;
   totalLimit?: number;
 }
@@ -271,7 +279,7 @@ export interface UpsellItem {
 // ativo) e gestão de acesso de recepcionistas. "context" nunca inclui comissão/meta dos
 // profissionais — só o suficiente pra montar um seletor.
 export const staffApi = {
-  getContext: () => api.get<{ barberProfileId: string; shopName: string; professionals: { id: string; name: string; photoUrl?: string }[] }>('/staff/context').then(r => r.data),
+  getContext: () => api.get<{ barberProfileId: string; shopName: string; professionals: { id: string; name: string; photoUrl?: string; operationalStatus: 'Offline' | 'Available' | 'Paused' }[] }>('/staff/context').then(r => r.data),
   getReceptionists: () => api.get<{ membershipId: string; name: string; email: string; isActive: boolean }[]>('/staff/receptionists').then(r => r.data),
   createReceptionist: (data: { name: string; email: string; password: string; phone?: string }) =>
     api.post<{ membershipId: string; email: string }>('/staff/receptionists', data).then(r => r.data),
@@ -318,7 +326,8 @@ export const professionalsApi = {
     api.post(`/professionals/${id}/access`, { email, password }).then(r => r.data),
   resetPassword: (id: string, password: string) =>
     api.post(`/professionals/${id}/access/reset-password`, { password }),
-  getMe: () => api.get<{ id: string; name: string; phone?: string; photoUrl?: string; productCommissionPercent: number; serviceCommissionPercent: number; monthlyGoal: number; barberProfileId: string; shopName: string }>('/professionals/me').then(r => r.data),
+  getMe: () => api.get<{ id: string; name: string; phone?: string; photoUrl?: string; productCommissionPercent: number; serviceCommissionPercent: number; monthlyGoal: number; operationalStatus: 'Offline' | 'Available' | 'Paused'; barberProfileId: string; shopName: string }>('/professionals/me').then(r => r.data),
+  setMyOperationalStatus: (status: 'Offline' | 'Available' | 'Paused') => api.put<{ operationalStatus: 'Offline' | 'Available' | 'Paused' }>('/professionals/me/operational-status', { status }).then(r => r.data),
   setMyGoal: (amount: number) => api.put('/professionals/me/goal', { amount }).then(() => undefined),
   setGoal: (id: string, amount: number) => api.put(`/professionals/${id}/goal`, { amount }).then(() => undefined),
   getEarnings: (id: string, from: string, to: string) =>

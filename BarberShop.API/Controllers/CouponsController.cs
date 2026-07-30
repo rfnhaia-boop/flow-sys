@@ -74,6 +74,9 @@ public class CouponsController(ICouponService couponService, IBarberRepository b
         // Um barbeiro só pode criar cupom para a própria barbearia, nunca global ou de terceiros.
         dto.TargetBarberId = barber.Id;
 
+        if (dto.TargetServiceId.HasValue && !barber.Services.Any(s => s.Id == dto.TargetServiceId.Value))
+            return BadRequest("Esse serviço não pertence à sua barbearia.");
+
         var result = await couponService.CreateCouponAsync(dto, ct);
         return Ok(result);
     }

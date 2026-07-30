@@ -6,9 +6,9 @@ import {
   MapPin, Clock, MessageCircle, Scissors, Calendar, CheckCircle,
   Star, ShoppingBag, Sparkles, Image as ImageIcon, ChevronRight, X, ChevronLeft,
   Plus, Minus, ShoppingCart, Trash2, Navigation, Award, Phone, ShieldCheck, Heart,
-  Gift, Ticket, Crosshair, Loader2,
+  Gift, Ticket, Crosshair, Loader2, Tag,
 } from 'lucide-react';
-import { barbersApi, appointmentsApi, reviewsApi, couponsApi } from '../api/services';
+import { barbersApi, appointmentsApi, reviewsApi, couponsApi, upsellsApi } from '../api/services';
 import type { UserCouponItem } from '../api/services';
 import { api } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
@@ -105,6 +105,11 @@ export function BarberProfilePage() {
   const { data: storeProducts } = useQuery({
     queryKey: ['store-products-profile'],
     queryFn: () => api.get('/store/products').then(r => r.data),
+    enabled: !!id,
+  });
+  const { data: activeUpsells } = useQuery({
+    queryKey: ['barber-upsells-profile', id],
+    queryFn: () => upsellsApi.getByBarber(id!),
     enabled: !!id,
   });
 
@@ -309,11 +314,14 @@ export function BarberProfilePage() {
   );
 
   const services = barber.services || [];
-  const serviceCategories = ['todos', ...Array.from(new Set(services.map((s: any) => s.category || 'Outros')))];
-  
-  const filteredServices = activeCategory === 'todos' 
-    ? services 
-    : services.filter((s: any) => s.category === activeCategory);
+  const upsellByServiceId = new Map((activeUpsells || []).filter(u => u.serviceId).map(u => [u.serviceId as string, u]));
+  const serviceCategories = ['todos', ...Array.from(new Set(services.map((s: any) => s.category || 'Outros'))), ...(upsellByServiceId.size > 0 ? ['oferta'] : [])];
+
+  const filteredServices = activeCategory === 'todos'
+    ? services
+    : activeCategory === 'oferta'
+      ? services.filter((s: any) => upsellByServiceId.has(s.id))
+      : services.filter((s: any) => s.category === activeCategory);
 
   return (
     <div className="min-h-screen pb-16 relative" style={{ background: '#08080a' }}>
@@ -563,17 +571,25 @@ export function BarberProfilePage() {
                 <p className="text-xs text-zinc-500 text-center py-8">Nenhum serviço nesta categoria no momento.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {filteredServices.map((s: any) => (
-                    <div 
-                      key={s.id} 
+                  {filteredServices.map((s: any) => {
+                    const offer = upsellByServiceId.get(s.id);
+                    return (
+                    <div
+                      key={s.id}
                       onClick={() => requireAuth(() => { setSelectedService(s); setShowBooking(true); })}
                       className="rounded-2xl border p-4 bg-zinc-950/40 hover:bg-zinc-950/80 hover:border-zinc-800 transition-all duration-300 flex justify-between items-center group cursor-pointer"
-                      style={{ borderColor: 'rgba(255, 255, 255, 0.05)' }}
+                      style={{ borderColor: offer ? 'rgba(201,163,90,0.3)' : 'rgba(255, 255, 255, 0.05)' }}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-sm flex-shrink-0">{getServiceIcon(s.name)}</span>
                           <h4 className="text-xs font-black text-white uppercase tracking-wider truncate">{s.name}</h4>
+                          {offer && (
+                            <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full flex-shrink-0"
+                              style={{ background: 'rgba(201,163,90,0.15)', color: '#c9a35a', border: '1px solid rgba(201,163,90,0.4)' }}>
+                              <Tag size={8} /> -{offer.discountPercent}%
+                            </span>
+                          )}
                         </div>
                         {s.description && <p className="text-[10px] text-zinc-500 line-clamp-2 leading-relaxed mb-2">{s.description}</p>}
                         <span className="text-[9px] font-bold text-zinc-500 flex items-center gap-1">
@@ -581,11 +597,19 @@ export function BarberProfilePage() {
                         </span>
                       </div>
                       <div className="text-right flex-shrink-0 pl-2">
-                        <p className="text-sm font-black text-white">R$ {s.price.toFixed(0)}</p>
+                        {offer ? (
+                          <>
+                            <p className="text-[10px] text-zinc-500 line-through leading-none">R$ {offer.originalPrice.toFixed(0)}</p>
+                            <p className="text-sm font-black text-white">R$ {offer.finalPrice.toFixed(0)}</p>
+                          </>
+                        ) : (
+                          <p className="text-sm font-black text-white">R$ {s.price.toFixed(0)}</p>
+                        )}
                         <span className="text-[8px] font-black uppercase tracking-widest text-[#c9a35a] group-hover:underline mt-1 block">Agendar</span>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

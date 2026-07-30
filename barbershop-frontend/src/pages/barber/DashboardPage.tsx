@@ -11,6 +11,7 @@ import { format, addDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import type { Appointment } from '../../types';
+import { OperationStatusBanner } from '../../components/controle/lifecycle/OperationStatusBanner';
 
 const STATUS_LABEL: Record<string, string> = {
   Pending: 'Pendente', Confirmed: 'Confirmado', InProgress: 'Em andamento',
@@ -43,10 +44,13 @@ export function DashboardPage() {
 
   // Ações rápidas
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [walkInMode, setWalkInMode] = useState<'now' | 'schedule'>('now');
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
   const [walkInServiceId, setWalkInServiceId] = useState('');
   const [walkInProfessionalId, setWalkInProfessionalId] = useState('');
+  const [walkInDate, setWalkInDate] = useState('');
+  const [walkInTime, setWalkInTime] = useState('');
   const [newProfOpen, setNewProfOpen] = useState(false);
   const [newProfName, setNewProfName] = useState('');
   const [newProfPhone, setNewProfPhone] = useState('');
@@ -112,6 +116,13 @@ export function DashboardPage() {
     enabled: walkInOpen,
   });
 
+  const { data: walkInSlots, isFetching: loadingWalkInSlots } = useQuery({
+    queryKey: ['walkin-slots', myProfile?.id, walkInServiceId, walkInDate, walkInProfessionalId],
+    queryFn: () => appointmentsApi.getSlots(myProfile!.id, walkInServiceId, walkInDate, walkInProfessionalId || undefined),
+    enabled: walkInOpen && walkInMode === 'schedule' && !!myProfile?.id && !!walkInServiceId && !!walkInDate,
+  });
+  const walkInAvailableSlots = (walkInSlots || []).filter(s => s.isAvailable);
+
   const { data: pendentes = [] } = useQuery({
     queryKey: ['barber-appointments-pending'],
     queryFn: () => appointmentsApi.getPending(),
@@ -133,23 +144,37 @@ export function DashboardPage() {
   const dayMaxPrice = Math.max(1, ...dayCompleted.map(totalPrice));
 
   const walkInMutation = useMutation({
-    mutationFn: () => appointmentsApi.createWalkIn({
-      clientName: walkInName.trim(),
-      clientPhone: walkInPhone.trim() || undefined,
-      serviceId: walkInServiceId,
-      professionalId: walkInProfessionalId || undefined,
-    }),
+    mutationFn: () => {
+      if (walkInMode === 'schedule') {
+        return appointmentsApi.createScheduledForClient({
+          clientName: walkInName.trim(),
+          clientPhone: walkInPhone.trim() || undefined,
+          serviceId: walkInServiceId,
+          scheduledAt: new Date(`${walkInDate}T${walkInTime}`).toISOString(),
+          professionalId: walkInProfessionalId || undefined,
+        });
+      }
+      return appointmentsApi.createWalkIn({
+        clientName: walkInName.trim(),
+        clientPhone: walkInPhone.trim() || undefined,
+        serviceId: walkInServiceId,
+        professionalId: walkInProfessionalId || undefined,
+      });
+    },
     onSuccess: () => {
-      toast.success('Atendimento iniciado! Cronômetro ligado.');
+      toast.success(walkInMode === 'schedule' ? 'Agendamento criado!' : 'Cliente adicionado à fila!');
       setWalkInOpen(false);
+      setWalkInMode('now');
       setWalkInName('');
       setWalkInPhone('');
       setWalkInServiceId('');
       setWalkInProfessionalId('');
+      setWalkInDate('');
+      setWalkInTime('');
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       navigate('/agenda');
     },
-    onError: () => toast.error('Erro ao iniciar atendimento avulso.'),
+    onError: () => toast.error(walkInMode === 'schedule' ? 'Erro ao criar agendamento.' : 'Erro ao criar encaixe.'),
   });
 
   const newProfMutation = useMutation({
@@ -206,6 +231,8 @@ export function DashboardPage() {
   return (
     <div className="min-h-screen">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+
+        <OperationStatusBanner />
 
         {/* Header */}
         <motion.div
@@ -614,7 +641,7 @@ export function DashboardPage() {
                   <UserPlus size={16} style={{ color: '#4D9EFF' }} />
                   <div>
                     <h2 className="text-base font-bold text-white">Atendimento Avulso</h2>
-                    <p className="text-[11px] text-zinc-500">Cliente chegou sem agendamento prévio</p>
+                    <p className="text-[11px] text-zinc-500">{walkInMode === 'schedule' ? 'Agendar para outro dia/horário' : 'Cliente chegou sem agendamento prévio'}</p>
                   </div>
                 </div>
                 <button onClick={() => setWalkInOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full flex-shrink-0 bg-white/[0.04] text-zinc-400 hover:text-white border border-white/[0.06]">
@@ -652,6 +679,115 @@ export function DashboardPage() {
                   )}
                 </div>
 
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.015] p-3">
+                  <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Quando</label>
+                  <div className="flex gap-2 p-1 rounded-lg bg-white/[0.02] border border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() => setWalkInMode('now')}
+                      className="flex-1 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all"
+                      style={{
+                        background: walkInMode === 'now' ? '#4D9EFF' : 'transparent',
+                        color: walkInMode === 'now' ? '#fff' : 'var(--text-muted)',
+                        boxShadow: walkInMode === 'now' ? '0 0 14px rgba(77,158,255,0.55), 0 0 2px rgba(77,158,255,0.8) inset' : 'none',
+                      }}>
+                      Atender agora
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWalkInMode('schedule')}
+                      className="flex-1 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all"
+                      style={{
+                        background: walkInMode === 'schedule' ? '#4D9EFF' : 'transparent',
+                        color: walkInMode === 'schedule' ? '#fff' : 'var(--text-muted)',
+                        boxShadow: walkInMode === 'schedule' ? '0 0 14px rgba(77,158,255,0.55), 0 0 2px rgba(77,158,255,0.8) inset' : 'none',
+                      }}>
+                      Agendar
+                    </button>
+                  </div>
+
+                  {professionals && professionals.length > 0 && (
+                    <div className="mt-3">
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Profissional</label>
+                      <div className="flex gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setWalkInProfessionalId('')}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+                          style={{
+                            background: !walkInProfessionalId ? '#4D9EFF' : 'rgba(255,255,255,0.03)',
+                            color: !walkInProfessionalId ? '#fff' : 'var(--text)',
+                            border: `1px solid ${!walkInProfessionalId ? '#4D9EFF' : 'rgba(255,255,255,0.08)'}`,
+                          }}>
+                          Sem preferência
+                        </button>
+                        {professionals.map(p => {
+                          const active = walkInProfessionalId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setWalkInProfessionalId(p.id)}
+                              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
+                              style={{
+                                background: active ? '#4D9EFF' : 'rgba(255,255,255,0.03)',
+                                color: active ? '#fff' : 'var(--text)',
+                                border: `1px solid ${active ? '#4D9EFF' : 'rgba(255,255,255,0.08)'}`,
+                              }}>
+                              <User size={12} /> {p.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {walkInMode === 'schedule' && (
+                    <div className="mt-3">
+                      <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Data</label>
+                      <input
+                        type="date"
+                        value={walkInDate}
+                        onChange={e => { setWalkInDate(e.target.value); setWalkInTime(''); }}
+                        min={format(new Date(), 'yyyy-MM-dd')}
+                        className="w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-white/[0.12] transition-colors"
+                      />
+
+                      {walkInServiceId && walkInDate && (
+                        <div className="mt-3">
+                          <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Horário</label>
+                          {loadingWalkInSlots ? (
+                            <p className="text-xs text-zinc-600 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Buscando horários...</p>
+                          ) : walkInAvailableSlots.length === 0 ? (
+                            <p className="text-xs text-zinc-600">Nenhum horário disponível nesse dia{walkInProfessionalId ? ' com esse profissional' : ''}.</p>
+                          ) : (
+                            <div className="flex gap-2 flex-wrap max-h-32 overflow-y-auto">
+                              {walkInAvailableSlots.map(slot => {
+                                const slotTime = format(new Date(slot.dateTime), 'HH:mm');
+                                const active = walkInTime === slotTime;
+                                return (
+                                  <button
+                                    key={slot.dateTime}
+                                    type="button"
+                                    onClick={() => setWalkInTime(slotTime)}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                                    style={{
+                                      background: active ? '#4D9EFF' : 'rgba(255,255,255,0.03)',
+                                      color: active ? '#fff' : 'var(--text)',
+                                      border: `1px solid ${active ? '#4D9EFF' : 'rgba(255,255,255,0.08)'}`,
+                                    }}>
+                                    {slotTime}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Nome do Cliente</label>
                   <input
@@ -670,45 +806,25 @@ export function DashboardPage() {
                     className="w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-3 text-sm text-white placeholder:text-zinc-700 focus:outline-none focus:border-white/[0.12] transition-colors"
                   />
                 </div>
-
-                {professionals && professionals.length > 0 && (
-                  <div>
-                    <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-black mb-2 block">Quem vai atender? (opcional)</label>
-                    <div className="flex gap-2 flex-wrap">
-                      {professionals.map(p => {
-                        const active = walkInProfessionalId === p.id;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setWalkInProfessionalId(active ? '' : p.id)}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all"
-                            style={{
-                              background: active ? '#4D9EFF' : 'rgba(255,255,255,0.03)',
-                              color: active ? '#fff' : 'var(--text)',
-                              border: `1px solid ${active ? '#4D9EFF' : 'rgba(255,255,255,0.08)'}`,
-                            }}>
-                            <User size={12} /> {p.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="p-5 border-t border-white/[0.04]">
-                <GlassButton
-                  disabled={!walkInServiceId || !walkInName.trim() || walkInMutation.isPending}
-                  onClick={() => walkInMutation.mutate()}
-                  size="sm" className="w-full btn-magnetic"
-                  style={{
-                    background: walkInServiceId && walkInName.trim() ? 'linear-gradient(135deg, #4D9EFF, rgba(77,158,255,0.8))' : 'rgba(255,255,255,0.03)',
-                    color: walkInServiceId && walkInName.trim() ? '#fff' : '#555', border: 'none',
-                  } as any}
-                  contentClassName="flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs w-full">
-                  {walkInMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : 'Iniciar Atendimento Agora'}
-                </GlassButton>
+                {(() => {
+                  const canSubmit = !!walkInServiceId && !!walkInName.trim() && (walkInMode === 'now' || (!!walkInDate && !!walkInTime));
+                  return (
+                    <GlassButton
+                      disabled={!canSubmit || walkInMutation.isPending}
+                      onClick={() => walkInMutation.mutate()}
+                      size="sm" className="w-full btn-magnetic"
+                      style={{
+                        background: canSubmit ? 'linear-gradient(135deg, #4D9EFF, rgba(77,158,255,0.8))' : 'rgba(255,255,255,0.03)',
+                        color: canSubmit ? '#fff' : '#555', border: 'none',
+                      } as any}
+                      contentClassName="flex items-center justify-center gap-2 font-black uppercase tracking-widest text-xs w-full">
+                      {walkInMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : (walkInMode === 'schedule' ? 'Agendar' : 'Adicionar à Fila')}
+                    </GlassButton>
+                  );
+                })()}
               </div>
             </motion.div>
           </motion.div>

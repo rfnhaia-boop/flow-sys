@@ -123,6 +123,11 @@ public record ScheduleBlockDto(Guid Id, Guid? ProfessionalId, DateTime StartAt, 
 
 public record CreateScheduleBlockDto(DateTime StartAt, DateTime EndAt, string? Reason);
 
+// Wizard obrigatório de configuração inicial — gate pra abrir operação (OpenOperationalJourneyHandler).
+public record OnboardingStatusDto(bool Completed, bool IsSoloOperation);
+
+public record CompleteOnboardingDto(bool IsSoloOperation);
+
 public record TimeSlotDto(DateTime DateTime, bool IsAvailable);
 
 public record DashboardDto(

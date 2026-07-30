@@ -1,11 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { barbersApi } from './api/services';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { CartProvider } from './contexts/CartContext';
 import { Navbar } from './components/layout/Navbar';
-import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { BarberProfilePage } from './pages/BarberProfilePage';
@@ -41,6 +41,7 @@ import { AdminPanelPage } from './pages/admin/AdminPanelPage';
 import { LojaCheckoutPage } from './pages/LojaCheckoutPage';
 import { PlanosPage } from './pages/PlanosPage';
 import { RecepcaoPage } from './pages/barber/RecepcaoPage';
+import { OnboardingWizardPage } from './pages/barber/OnboardingWizardPage';
 import { CentralOperacionalPage } from './pages/barber/CentralOperacionalPage';
 import type { ReactNode } from 'react';
 import { homeForRole } from './utils/authNavigation';
@@ -54,6 +55,15 @@ const queryClient = new QueryClient({
 
 function ProtectedRoute({ children, role }: { children: ReactNode; role?: string | string[] }) {
   const { user, isLoading } = useAuth();
+  const location = useLocation();
+  const isBarberUser = user?.userType === 'Barber';
+  const { data: onboarding, isLoading: onboardingLoading } = useQuery({
+    queryKey: ['onboarding-status'],
+    queryFn: barbersApi.getOnboardingStatus,
+    enabled: isBarberUser,
+    staleTime: 5 * 60 * 1000,
+  });
+
   if (isLoading) return (
     <div className="min-h-screen flex items-center justify-center">
       <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
@@ -62,6 +72,18 @@ function ProtectedRoute({ children, role }: { children: ReactNode; role?: string
   if (!user) return <Navigate to="/login" replace />;
   const allowedRoles = Array.isArray(role) ? role : role ? [role] : null;
   if (allowedRoles && !allowedRoles.includes(user.userType)) return <Navigate to={homeForRole(user.userType)} replace />;
+
+  // Wizard obrigatório de configuração inicial — sem isso concluído, o dono não acessa
+  // nenhuma tela operacional (só o próprio wizard).
+  if (isBarberUser && location.pathname !== '/onboarding') {
+    if (onboardingLoading) return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+    if (onboarding && !onboarding.completed) return <Navigate to="/onboarding" replace />;
+  }
+
   return <>{children}</>;
 }
 
@@ -80,7 +102,7 @@ function LandingRoute() {
   const { user, isLoading } = useAuth();
   if (isLoading) return null;
   if (user) return <Navigate to={homeForRole(user.userType)} replace />;
-  return <Layout><HomePage /></Layout>;
+  return <Navigate to="/login" replace />;
 }
 
 function Layout({ children }: { children: ReactNode }) {
@@ -88,7 +110,9 @@ function Layout({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       <BarberBackground />
       <Navbar />
-      <ErrorBoundary>{children}</ErrorBoundary>
+      <main className="pt-16">
+        <ErrorBoundary>{children}</ErrorBoundary>
+      </main>
     </div>
   );
 }
@@ -107,6 +131,7 @@ function AppRoutes() {
         <Route path="/appointments" element={<ProtectedRoute role="Client"><Layout><AppointmentsPage /></Layout></ProtectedRoute>} />
 
         {/* Barbeiro */}
+        <Route path="/onboarding"    element={<ProtectedRoute role="Barber"><OnboardingWizardPage /></ProtectedRoute>} />
         <Route path="/dashboard"     element={<ProtectedRoute role="Barber"><Layout><DashboardPage /></Layout></ProtectedRoute>} />
         <Route path="/agenda"        element={<ProtectedRoute role="Barber"><Layout><AgendaPage /></Layout></ProtectedRoute>} />
         <Route path="/configuracoes" element={<ProtectedRoute role="Barber"><Layout><ConfiguracoesPage /></Layout></ProtectedRoute>} />

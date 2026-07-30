@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ticket, Plus, AlertCircle, ChevronDown, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { couponsApi } from '../../api/services';
 import type { CreateCouponInput } from '../../api/services';
+import { api } from '../../api/client';
 import toast from 'react-hot-toast';
 
 interface GeneratedCoupon {
@@ -28,9 +29,19 @@ const QUICK_TEMPLATES = [
 function CustomSelect({ value, onChange, options, label }: { value: string, onChange: (v: string) => void, options: {value: string, label: string}[], label: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const selectedLabel = options.find(o => o.value === value)?.label || '';
-  
+
+  // A lista abre "absolute" presa no botão, mas sem isso ela fica aberta enquanto o usuário
+  // rola a página — aí perde a referência visual de qual campo ela pertence. Fechar no scroll
+  // trava esse comportamento.
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = () => setIsOpen(false);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [isOpen]);
+
   return (
-    <div className="relative group z-30">
+    <div className={`relative group ${isOpen ? 'z-[60]' : 'z-10'}`}>
       <label className="block text-[10px] text-zinc-400 font-extrabold uppercase tracking-wider mb-2">{label}</label>
       <div className="absolute -inset-0.5 bg-gradient-to-r from-[#ff6b00] to-[#ff4500] rounded-xl blur opacity-0 group-focus-within:opacity-30 transition duration-500" />
       <div className="relative">
@@ -76,6 +87,13 @@ export function CuponsPage() {
     queryFn: () => couponsApi.getActive(),
   });
 
+  const { data: myProfile } = useQuery({
+    queryKey: ['my-barber-profile-coupons'],
+    queryFn: () => api.get('/barbers/me').then(r => r.data),
+  });
+  const myServices: { id: string; name: string }[] = myProfile?.services || [];
+  const [targetServiceId, setTargetServiceId] = useState<string>('all');
+
   const coupons: GeneratedCoupon[] = (activeCoupons || []).map((c: any) => ({
     id: c.id,
     title: c.title,
@@ -113,6 +131,7 @@ export function CuponsPage() {
       setSubtitle('');
       setCode('');
       setCustomValue('');
+      setTargetServiceId('all');
       setTotalLimit('unlimited');
     },
     onError: () => toast.error('Erro ao criar cupom.'),
@@ -145,6 +164,7 @@ export function CuponsPage() {
       codePrefix: code.toUpperCase().replace(/\s+/g, ''),
       colorTheme,
       totalLimit: totalLimit === 'unlimited' ? null : parseInt(totalLimit),
+      targetServiceId: targetServiceId === 'all' ? null : targetServiceId,
     });
   };
 
@@ -223,9 +243,8 @@ export function CuponsPage() {
                   type="text" 
                   value={title} 
                   onChange={e => setTitle(e.target.value)}
-                  placeholder="Ex: 1º Corte Grátis, 15% de Desconto" 
+                  placeholder="Ex: 1º Corte Grátis, 15% de Desconto"
                   className="relative w-full bg-zinc-950/80 backdrop-blur-xl border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ff6b00] transition-colors shadow-inner"
-                  required
                 />
               </div>
 
@@ -236,13 +255,12 @@ export function CuponsPage() {
                   type="text" 
                   value={subtitle} 
                   onChange={e => setSubtitle(e.target.value)}
-                  placeholder="Ex: Válido de segunda a quarta, Primeira reserva" 
+                  placeholder="Ex: Válido de segunda a quarta, Primeira reserva"
                   className="relative w-full bg-zinc-950/80 backdrop-blur-xl border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ff6b00] transition-colors shadow-inner"
-                  required
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-5 relative z-[40]">
+              <div className="grid grid-cols-2 gap-5 relative">
                 <CustomSelect
                   label="Tipo de Desconto"
                   value={discountType}
@@ -284,7 +302,24 @@ export function CuponsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-5 relative z-[30]">
+              <div className="relative">
+                <CustomSelect
+                  label="Válido para qual serviço"
+                  value={targetServiceId}
+                  onChange={setTargetServiceId}
+                  options={[
+                    { value: 'all', label: 'Todos os serviços' },
+                    ...myServices.map(s => ({ value: s.id, label: s.name })),
+                  ]}
+                />
+                {targetServiceId !== 'all' && (
+                  <p className="text-[10px] text-zinc-500 mt-2">
+                    O desconto só vale sobre o valor desse serviço — se o cliente adicionar outros itens no agendamento, eles não entram no cálculo.
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 relative">
                 <p className="text-xs text-zinc-500">Este cupom vale só na sua barbearia.</p>
 
                 <CustomSelect
@@ -309,9 +344,8 @@ export function CuponsPage() {
                     type="text" 
                     value={code} 
                     onChange={e => setCode(e.target.value)}
-                    placeholder="Ex: QUARTA10" 
+                    placeholder="Ex: QUARTA10"
                     className="flex-1 bg-zinc-950/80 backdrop-blur-xl border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ff6b00] transition-colors uppercase shadow-inner"
-                    required
                   />
                   <button 
                     type="button"

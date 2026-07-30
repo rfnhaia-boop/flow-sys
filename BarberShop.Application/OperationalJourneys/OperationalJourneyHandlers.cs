@@ -9,7 +9,8 @@ namespace BarberShop.Application.OperationalJourneys;
 public sealed class OperationalJourneyAccessResolver(
     IUserRepository userRepository,
     IBarberRepository barberRepository,
-    IRepository<BarberStaffMembership> staffMembershipRepository) : IOperationalJourneyAccessResolver
+    IRepository<BarberStaffMembership> staffMembershipRepository,
+    IRepository<Professional> professionalRepository) : IOperationalJourneyAccessResolver
 {
     public async Task<Guid> ResolveBarberProfileIdAsync(Guid actingUserId, CancellationToken ct = default)
     {
@@ -29,6 +30,15 @@ public sealed class OperationalJourneyAccessResolver(
                 ct)).FirstOrDefault();
             if (membership != null)
                 return membership.BarberProfileId;
+        }
+
+        // Profissional só tem acesso de leitura (GetCurrent) — abrir/fechar jornada continua
+        // restrito a Barber/Receptionist no controller ([Authorize] por action).
+        if (user.UserType == UserType.Professional)
+        {
+            var professional = (await professionalRepository.FindAsync(p => p.UserId == actingUserId, ct)).FirstOrDefault();
+            if (professional != null)
+                return professional.BarberProfileId;
         }
 
         throw new OperationalJourneyForbiddenException();
@@ -59,12 +69,18 @@ public sealed class GetCurrentOperationalJourneyHandler(
 public sealed class OpenOperationalJourneyHandler(
     IOperationalJourneyAccessResolver accessResolver,
     IOperationalJourneyRepository journeyRepository,
+    IBarberRepository barberRepository,
     IUnitOfWork unitOfWork) : IOpenOperationalJourneyHandler
 {
     public async Task<OperationalJourneyDto> HandleAsync(OpenOperationalJourneyCommand command, CancellationToken ct = default)
     {
         OpenOperationalJourneyValidator.Validate(command);
         var barberProfileId = await accessResolver.ResolveBarberProfileIdAsync(command.ActingUserId, ct);
+
+        var barber = await barberRepository.GetByIdAsync(barberProfileId, ct)
+            ?? throw new OperationalJourneyForbiddenException();
+        if (barber.OnboardingCompletedAt == null)
+            throw new OnboardingNotCompletedException();
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
         try

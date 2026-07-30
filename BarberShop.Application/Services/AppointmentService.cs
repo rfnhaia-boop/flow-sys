@@ -25,6 +25,7 @@ public class AppointmentService(
     IRepository<ScheduleBlock> scheduleBlockRepo,
     IRepository<BarberStaffMembership> staffMembershipRepo,
     IRepository<AppointmentEvent> appointmentEventRepo,
+    IOperationalJourneyRepository operationalJourneyRepo,
     IUnitOfWork unitOfWork,
     ILogger<AppointmentService> logger) : IAppointmentService
 {
@@ -239,10 +240,21 @@ public class AppointmentService(
                 var coupon = await couponRepo.GetByIdAsync(userCoupon.CouponId, ct);
                 if (coupon != null && coupon.IsActive && (coupon.TargetBarberId == null || coupon.TargetBarberId == dto.BarberProfileId))
                 {
+                    // Cupom travado num serviço específico (ex.: "corte grátis") não pode incidir
+                    // sobre outro serviço nem sobre o total com upsells — recusa explicitamente em
+                    // vez de descontar o carrinho inteiro por engano.
+                    if (coupon.TargetServiceId.HasValue && coupon.TargetServiceId.Value != dto.ServiceId)
+                    {
+                        var targetService = barber.Services.FirstOrDefault(s => s.Id == coupon.TargetServiceId.Value);
+                        throw new InvalidOperationException(
+                            $"Esse cupom só é válido para o serviço \"{targetService?.Name ?? "específico"}\".");
+                    }
+
                     var baseAmount = service.Price + appointment.UpsellsTotal;
+                    var eligibleAmount = coupon.TargetServiceId.HasValue ? service.Price : baseAmount;
                     var discount = coupon.DiscountType switch
                     {
-                        DiscountType.Percentage => Math.Round(baseAmount * (coupon.DiscountValue / 100m), 2),
+                        DiscountType.Percentage => Math.Round(eligibleAmount * (coupon.DiscountValue / 100m), 2),
                         DiscountType.FreeService => service.Price,
                         _ => coupon.DiscountValue,
                     };
@@ -332,28 +344,23 @@ public class AppointmentService(
         var endTime = now.AddMinutes(service.DurationMinutes);
 
         Appointment appointment;
-        // Walk-in é sempre ocupação IMEDIATA — precisa checar tanto conflito de intervalo (Entrega 1)
-        // quanto ocupação ativa (Status == InProgress independente da janela original; achado na
-        // simulação de dia cheio: um atendimento atrasado já tinha saído da própria janela e não
-        // era pego só pela checagem de intervalo). Tudo dentro de uma transação serializable pra
-        // resistir a duas requisições concorrentes, não só chamadas sequenciais.
+        // Encaixe (walk-in) NÃO é mais ocupação forçada imediata — o cliente chegou fisicamente,
+        // então entra direto na fila de atendimento (Confirmado + check-in), exatamente como um
+        // agendamento marcado que acabou de chegar. Quem decide quando ele de fato começa é o
+        // fluxo já existente de fila/chamar/iniciar (mesma tela, mesmo botão "Chamar"/"Iniciar") —
+        // isso também é o que já protege contra dois atendimentos ao mesmo tempo pro mesmo
+        // profissional (StartAsync/ProfessionalStartAsync), então não precisa duplicar essa checagem
+        // aqui na criação. Só um horário explicitamente bloqueado na agenda ainda impede o encaixe.
         await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {
             try
             {
-                if (await appointmentRepo.HasScheduledConflictAsync(barber.Id, dto.ProfessionalId, now, endTime, null, ct))
-                    throw new InvalidOperationException("Profissional já está atendendo outro cliente nesse horário.");
-
-                if (dto.ProfessionalId.HasValue &&
-                    await appointmentRepo.HasActiveAttendanceAsync(barber.Id, dto.ProfessionalId.Value, null, ct))
-                    throw new InvalidOperationException("Profissional já está atendendo outro cliente nesse horário.");
-
                 if (await HasScheduleBlockAsync(barber.Id, dto.ProfessionalId, now, endTime, ct))
                     throw new InvalidOperationException("Horário bloqueado na agenda.");
 
                 appointment = Appointment.Create(clientProfile.Id, barber.Id, service.Id, now, service.DurationMinutes, dto.Notes, dto.ProfessionalId);
                 appointment.Confirm();
-                appointment.Start();
+                appointment.CheckIn(actingUserId);
 
                 await appointmentRepo.AddAsync(appointment, ct);
                 await appointmentRepo.SaveChangesAsync(ct);
@@ -367,8 +374,109 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (dono/recepção)",
-                    "Profissional já está atendendo outro cliente — tente novamente.", ct,
+                    "Não foi possível criar o encaixe — tente novamente.", ct,
                     barberProfileId: barber.Id, professionalId: dto.ProfessionalId);
+            }
+        }
+
+        await LogEventAsync(appointment.Id, AppointmentEventType.CheckedIn, actingUserId, ct);
+
+        var resolvedClientUser = clientUser
+            ?? throw new InvalidOperationException("Erro ao identificar o cliente do atendimento.");
+
+        return BuildDto(appointment, resolvedClientUser.Name, resolvedClientUser.Phone, barber.BarberName, barber.ShopName, service) with
+        {
+            ProfessionalId = professional?.Id,
+            ProfessionalName = professional?.Name,
+        };
+    }
+
+    // Dono/recepção agendando pra um cliente que chegou/ligou mas prefere outro dia — mesma
+    // resolução de cliente do walk-in (sem exigir conta), porém sem check-in: fica Confirmado
+    // pra data futura, igual um agendamento público normal, com a mesma validação de
+    // disponibilidade/conflito de CreateAsync.
+    public async Task<AppointmentDto> CreateScheduledForClientAsync(Guid actingUserId, CreateScheduledAppointmentDto dto, CancellationToken ct = default)
+    {
+        var (actingBarberProfileId, _, _) = await ResolveActingContextAsync(actingUserId, ct);
+        var barber = await barberRepo.GetWithDetailsAsync(actingBarberProfileId, ct)
+            ?? throw new KeyNotFoundException("Barbeiro não encontrado.");
+
+        var service = barber.Services.FirstOrDefault(s => s.Id == dto.ServiceId)
+            ?? throw new KeyNotFoundException("Serviço não encontrado.");
+
+        User? clientUser = null;
+        ClientProfile? clientProfile = null;
+
+        if (!string.IsNullOrWhiteSpace(dto.ClientPhone))
+        {
+            clientUser = (await userRepo.FindAsync(u => u.Phone == dto.ClientPhone && u.UserType == UserType.Client, ct)).FirstOrDefault();
+            if (clientUser != null)
+            {
+                var profiles = await clientProfileRepo.FindAsync(p => p.UserId == clientUser.Id, ct);
+                clientProfile = profiles.FirstOrDefault();
+            }
+        }
+
+        if (clientProfile == null)
+        {
+            var placeholderEmail = $"walkin-{Guid.NewGuid():N}@flow.local";
+            var randomPassword = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString(), 12);
+            var newUser = User.CreateClient(dto.ClientName, placeholderEmail, randomPassword, dto.ClientPhone ?? "");
+            await userRepo.AddAsync(newUser, ct);
+            await userRepo.SaveChangesAsync(ct);
+
+            clientUser = newUser;
+            var profiles = await clientProfileRepo.FindAsync(p => p.UserId == newUser.Id, ct);
+            clientProfile = profiles.FirstOrDefault()
+                ?? throw new InvalidOperationException("Erro ao criar perfil de cliente avulso.");
+        }
+
+        var scheduledUtc = DateTime.SpecifyKind(dto.ScheduledAt, DateTimeKind.Utc);
+        var endTime = scheduledUtc.AddMinutes(service.DurationMinutes);
+        var dayOfWeek = (DayOfWeekEnum)scheduledUtc.DayOfWeek;
+
+        Appointment appointment;
+        Professional? professional = null;
+
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
+        {
+            Guid? resolvedProfessionalId = dto.ProfessionalId;
+
+            if (dto.ProfessionalId.HasValue)
+            {
+                professional = await professionalRepo.GetByIdAsync(dto.ProfessionalId.Value, ct);
+                if (professional == null || professional.BarberProfileId != barber.Id || !professional.IsActive)
+                    throw new KeyNotFoundException("Profissional não encontrado.");
+
+                if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct))
+                    throw new InvalidOperationException("Horário fora da disponibilidade do profissional.");
+            }
+
+            try
+            {
+                if (await appointmentRepo.HasScheduledConflictAsync(barber.Id, resolvedProfessionalId, scheduledUtc, endTime, null, ct))
+                    throw new InvalidOperationException("Horário não disponível.");
+
+                if (await HasScheduleBlockAsync(barber.Id, resolvedProfessionalId, scheduledUtc, endTime, ct))
+                    throw new InvalidOperationException("Horário não disponível.");
+
+                appointment = Appointment.Create(clientProfile.Id, barber.Id, service.Id, scheduledUtc, service.DurationMinutes, dto.Notes, resolvedProfessionalId);
+                appointment.Confirm();
+
+                await appointmentRepo.AddAsync(appointment, ct);
+                await appointmentRepo.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (InvalidOperationException)
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw await HandleTransactionFailureAsync(ex, transaction, "agendamento pelo balcão (CreateScheduledForClientAsync)",
+                    "Não foi possível agendar — tente novamente.", ct,
+                    barberProfileId: barber.Id, professionalId: resolvedProfessionalId);
             }
         }
 
@@ -377,7 +485,6 @@ public class AppointmentService(
 
         return BuildDto(appointment, resolvedClientUser.Name, resolvedClientUser.Phone, barber.BarberName, barber.ShopName, service) with
         {
-            StartedAt = appointment.StartedAt,
             ProfessionalId = professional?.Id,
             ProfessionalName = professional?.Name,
         };
@@ -425,22 +532,20 @@ public class AppointmentService(
         var endTime = now.AddMinutes(service.DurationMinutes);
 
         Appointment appointment;
+        // Mesmo raciocínio de CreateWalkInAsync: encaixe entra na fila (Confirmado + check-in),
+        // não força InProgress. Mesmo o próprio profissional criando o encaixe pra si — ele confirma
+        // o início de verdade pelo "Iniciar" já existente, que já protege contra dois atendimentos
+        // simultâneos (StartAsync/ProfessionalStartAsync).
         await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {
             try
             {
-                if (await appointmentRepo.HasScheduledConflictAsync(barber.Id, professional.Id, now, endTime, null, ct))
-                    throw new InvalidOperationException("Você já está atendendo outro cliente nesse horário.");
-
-                if (await appointmentRepo.HasActiveAttendanceAsync(barber.Id, professional.Id, null, ct))
-                    throw new InvalidOperationException("Você já está atendendo outro cliente nesse horário.");
-
                 if (await HasScheduleBlockAsync(barber.Id, professional.Id, now, endTime, ct))
                     throw new InvalidOperationException("Horário bloqueado na agenda.");
 
                 appointment = Appointment.Create(clientProfile.Id, barber.Id, service.Id, now, service.DurationMinutes, dto.Notes, professional.Id);
                 appointment.Confirm();
-                appointment.Start();
+                appointment.CheckIn(professionalUserId);
 
                 await appointmentRepo.AddAsync(appointment, ct);
                 await appointmentRepo.SaveChangesAsync(ct);
@@ -454,17 +559,18 @@ public class AppointmentService(
             catch (Exception ex)
             {
                 throw await HandleTransactionFailureAsync(ex, transaction, "walk-in (profissional)",
-                    "Você já está atendendo outro cliente — tente novamente.", ct,
+                    "Não foi possível criar o encaixe — tente novamente.", ct,
                     barberProfileId: barber.Id, professionalId: professional.Id);
             }
         }
+
+        await LogEventAsync(appointment.Id, AppointmentEventType.CheckedIn, professionalUserId, ct);
 
         var resolvedClientUser = clientUser
             ?? throw new InvalidOperationException("Erro ao identificar o cliente do atendimento.");
 
         return BuildDto(appointment, resolvedClientUser.Name, resolvedClientUser.Phone, barber.BarberName, barber.ShopName, service) with
         {
-            StartedAt = appointment.StartedAt,
             ProfessionalId = professional.Id,
             ProfessionalName = professional.Name,
         };
@@ -662,6 +768,9 @@ public class AppointmentService(
 
         if (appointment.BarberProfileId != barberProfileId)
             throw new UnauthorizedAccessException("Sem permissão.");
+
+        if (await operationalJourneyRepo.GetActiveByBarberProfileIdAsync(barberProfileId, ct) == null)
+            throw new InvalidOperationException("A operação do dia ainda não foi aberta.");
 
         await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {
@@ -1276,6 +1385,9 @@ public class AppointmentService(
             throw new UnauthorizedAccessException("Sem permissão.");
         if (appointment.Status != AppointmentStatus.Confirmed)
             throw new InvalidOperationException("Somente atendimentos confirmados podem ser iniciados.");
+
+        if (await operationalJourneyRepo.GetActiveByBarberProfileIdAsync(appointment.BarberProfileId, ct) == null)
+            throw new InvalidOperationException("A operação do dia ainda não foi aberta.");
 
         await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {

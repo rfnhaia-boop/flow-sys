@@ -466,6 +466,9 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsSoloOperation")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsVerified")
                         .HasColumnType("INTEGER");
 
@@ -482,6 +485,9 @@ namespace BarberShop.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Neighborhood")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("OnboardingCompletedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PixKey")
@@ -685,6 +691,9 @@ namespace BarberShop.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("AddedByBarberProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -782,6 +791,9 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<Guid?>("TargetBarberId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("TargetServiceId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -795,6 +807,8 @@ namespace BarberShop.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TargetBarberId");
+
+                    b.HasIndex("TargetServiceId");
 
                     b.ToTable("Coupons");
                 });
@@ -1281,6 +1295,10 @@ namespace BarberShop.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OperationalStatus")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -1933,7 +1951,13 @@ namespace BarberShop.Infrastructure.Migrations
                         .HasForeignKey("TargetBarberId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("BarberShop.Domain.Entities.Service", "TargetService")
+                        .WithMany()
+                        .HasForeignKey("TargetServiceId");
+
                     b.Navigation("TargetBarber");
+
+                    b.Navigation("TargetService");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.DayOff", b =>

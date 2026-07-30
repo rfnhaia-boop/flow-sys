@@ -32,6 +32,12 @@ public class BarberProfile : BaseEntity
     public string? FidelixUrl { get; private set; }
     public decimal MonthlyGoal { get; private set; }
 
+    // Wizard obrigatório de configuração inicial (6 blocos): sem isso concluído a barbearia
+    // não pode abrir operação — decide de propósito se atende sozinha ou tem equipe, em vez de
+    // o sistema assumir isso silenciosamente pela ausência de Professional cadastrado.
+    public DateTime? OnboardingCompletedAt { get; private set; }
+    public bool IsSoloOperation { get; private set; }
+
     public User User { get; private set; } = null!;
     public ICollection<Service> Services { get; private set; } = [];
     public ICollection<Appointment> Appointments { get; private set; } = [];
@@ -124,6 +130,13 @@ public class BarberProfile : BaseEntity
     {
         AverageRating = averageRating;
         TotalReviews = totalReviews;
+        SetUpdated();
+    }
+
+    public void CompleteOnboarding(bool isSoloOperation)
+    {
+        IsSoloOperation = isSoloOperation;
+        OnboardingCompletedAt = DateTime.UtcNow;
         SetUpdated();
     }
 }

@@ -244,15 +244,18 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         var barber = await barberRepo.GetByUserIdAsync(userId, ct);
         if (barber == null) return NotFound();
 
-        var query = db.Appointments
+        // Cliente entra na lista se já teve agendamento com esse barbeiro OU se foi
+        // cadastrado manualmente por ele (aba "Adicionar") — antes só a primeira condição
+        // valia, então um cliente recém-cadastrado sem agendamento nunca aparecia.
+        var clientIdsWithAppointment = db.Appointments
             .Where(a => a.BarberProfileId == barber.Id)
             .Select(a => a.ClientProfileId)
-            .Distinct()
-            .Join(db.ClientProfiles.Include(cp => cp.User),
-                cpId => cpId,
-                cp => cp.Id,
-                (_, cp) => cp)
-            .Where(cp => cp.User != null);
+            .Distinct();
+
+        var query = db.ClientProfiles
+            .Include(cp => cp.User)
+            .Where(cp => cp.User != null &&
+                (clientIdsWithAppointment.Contains(cp.Id) || cp.AddedByBarberProfileId == barber.Id));
 
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(cp => cp.User!.Name.ToLower().Contains(search.ToLower()) ||
@@ -295,6 +298,31 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         });
     }
 
+    [HttpGet("onboarding-status")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<OnboardingStatusDto>> GetOnboardingStatus(CancellationToken ct)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+        return Ok(new OnboardingStatusDto(barber.OnboardingCompletedAt != null, barber.IsSoloOperation));
+    }
+
+    [HttpPost("onboarding/complete")]
+    [Authorize(Roles = "Barber")]
+    public async Task<ActionResult<OnboardingStatusDto>> CompleteOnboarding([FromBody] CompleteOnboardingDto dto, CancellationToken ct)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
+        barber.CompleteOnboarding(dto.IsSoloOperation);
+        barberRepo.Update(barber);
+        await barberRepo.SaveChangesAsync(ct);
+
+        return Ok(new OnboardingStatusDto(true, barber.IsSoloOperation));
+    }
+
     [HttpGet("{id:guid}/whatsapp")]
     public async Task<ActionResult<string>> GetWhatsAppLink(Guid id,
         [FromQuery] string? message, [FromServices] IWhatsAppService whatsApp, CancellationToken ct)
@@ -331,13 +359,18 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         [FromServices] BarberShop.Application.Interfaces.IAuthService auth,
         CancellationToken ct)
     {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
         var email = request.Email.ToLowerInvariant();
         var existing = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(db.Users, u => u.Email == email, ct);
         if (existing) return BadRequest(new { message = "Email já cadastrado." });
 
         var passwordHash = auth.HashPassword(Guid.NewGuid().ToString());
         var user = BarberShop.Domain.Entities.User.CreateClient(request.Name, email, passwordHash, request.Phone ?? "");
-        
+        user.ClientProfile!.AssignAddedByBarber(barber.Id);
+
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 

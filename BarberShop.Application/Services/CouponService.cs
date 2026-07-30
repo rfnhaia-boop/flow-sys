@@ -10,7 +10,8 @@ public class CouponService(
     IRepository<Coupon> couponRepo,
     IRepository<UserCoupon> userCouponRepo,
     IUserRepository userRepo,
-    IBarberRepository barberRepo) : ICouponService
+    IBarberRepository barberRepo,
+    IRepository<Service> serviceRepo) : ICouponService
 {
     public async Task<IEnumerable<CouponDto>> GetActiveCouponsAsync(CancellationToken cancellationToken = default)
     {
@@ -190,8 +191,9 @@ public class CouponService(
             dto.DiscountValue, 
             dto.CodePrefix, 
             dto.ColorTheme, 
-            dto.TargetBarberId, 
-            dto.TotalLimit
+            dto.TargetBarberId,
+            dto.TotalLimit,
+            dto.TargetServiceId
         );
 
         await couponRepo.AddAsync(coupon, cancellationToken);
@@ -216,6 +218,12 @@ public class CouponService(
             var barber = await barberRepo.GetByIdAsync(coupon.TargetBarberId.Value, ct);
             targetBarberName = barber?.ShopName;
         }
+        string? targetServiceName = null;
+        if (coupon.TargetServiceId.HasValue)
+        {
+            var service = await serviceRepo.GetByIdAsync(coupon.TargetServiceId.Value, ct);
+            targetServiceName = service?.Name;
+        }
         return new CouponDto
         {
             Id = coupon.Id,
@@ -228,6 +236,8 @@ public class CouponService(
             ColorTheme = coupon.ColorTheme,
             TargetBarberId = coupon.TargetBarberId,
             TargetBarberName = targetBarberName,
+            TargetServiceId = coupon.TargetServiceId,
+            TargetServiceName = targetServiceName,
             IsActive = coupon.IsActive,
             TotalLimit = coupon.TotalLimit
         };

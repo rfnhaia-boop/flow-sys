@@ -233,18 +233,23 @@ export function CentralOperacionalPage() {
     );
 }
 
-function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff: { id: string; name: string; photoUrl?: string }[], officialSummary: OperationalJourneySummary | null) {
+function mapOperationalData(rows: Appointment[], queueRows: Appointment[], staff: { id: string; name: string; photoUrl?: string; operationalStatus: 'Offline' | 'Available' | 'Paused' }[], officialSummary: OperationalJourneySummary | null) {
     const customer = (row: Appointment) => ({ id: row.clientProfileId, name: row.clientName, phone: row.clientPhone });
     const service = (row: Appointment) => ({ id: row.serviceId, name: row.serviceName, durationMinutes: row.serviceDuration, price: row.servicePrice });
     const professionals: OperationalProfessional[] = staff.map(person => {
         const current = rows.find(row => row.status === 'InProgress' && row.professionalId === person.id);
-        return { id: person.id, name: person.name, avatar: person.photoUrl, status: current ? 'OCUPADO' : 'LIVRE', currentCustomerId: current?.clientProfileId, dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 };
+        const presenceStatus = person.operationalStatus === 'Paused' ? 'PAUSA' : person.operationalStatus === 'Available' ? 'LIVRE' : 'AUSENTE';
+        return { id: person.id, name: person.name, avatar: person.photoUrl, status: current ? 'OCUPADO' : presenceStatus, currentCustomerId: current?.clientProfileId, dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 };
     });
-    const operations: OperationalAttendance[] = rows.filter(row => row.status === 'InProgress' && row.professionalId).map(row => {
+    // Atendimento InProgress sem profissional atribuído (barbearia sem equipe, dono atende
+    // sozinho) ainda é uma cadeira ocupada de verdade — não pode sumir do "Operação Agora"
+    // só porque não tem Professional vinculado.
+    const operations: OperationalAttendance[] = rows.filter(row => row.status === 'InProgress').map(row => {
         const elapsedMinutes = row.startedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.startedAt).getTime()) / 60000)) : 0;
         const overtime = elapsedMinutes - row.serviceDuration;
+        const professionalId = row.professionalId ?? 'owner';
         return {
-            id: row.id, professionalId: row.professionalId!, professional: professionals.find(person => person.id === row.professionalId) ?? { id: row.professionalId!, name: row.professionalName ?? 'Profissional', status: 'OCUPADO', dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 }, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), startTime: row.startedAt ?? row.scheduledAt, elapsedMinutes, estimatedTotalMinutes: row.serviceDuration, status: 'EM_ANDAMENTO', delayIndicator: overtime >= 20 ? 'CRITICAL' : overtime > 0 ? 'DELAYED' : 'ON_TIME', nextAction: 'Finalizar atendimento',
+            id: row.id, professionalId, professional: professionals.find(person => person.id === row.professionalId) ?? { id: professionalId, name: row.professionalName ?? 'Você', status: 'OCUPADO', dayOccupationPercentage: 0, accumulatedDelayMinutes: 0 }, customerId: row.clientProfileId, customer: customer(row), serviceId: row.serviceId, service: service(row), startTime: row.startedAt ?? row.scheduledAt, elapsedMinutes, estimatedTotalMinutes: row.serviceDuration, status: 'EM_ANDAMENTO', delayIndicator: overtime >= 20 ? 'CRITICAL' : overtime > 0 ? 'DELAYED' : 'ON_TIME', nextAction: 'Finalizar atendimento',
         };
     });
     const queue: OperationalQueueItem[] = queueRows.map((row, index) => ({ id: row.id, position: index + 1, customerId: row.clientProfileId, customer: customer(row), origin: 'AGENDADO', serviceId: row.serviceId, service: service(row), arrivalTime: row.arrivedAt ?? row.scheduledAt, waitingTimeMinutes: row.arrivedAt ? Math.max(0, Math.floor((Date.now() - new Date(row.arrivedAt).getTime()) / 60000)) : 0, preferredProfessionalId: row.professionalId, isPriority: false, status: row.calledAt ? 'CHAMADO' : 'AGUARDANDO' }));

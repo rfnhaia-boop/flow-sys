@@ -17,14 +17,20 @@ public class Coupon : BaseEntity
     public Guid? TargetBarberId { get; private set; }
     public BarberProfile? TargetBarber { get; private set; }
 
+    // Opcional — trava o desconto (Percentage/FixedValue/FreeService) só no valor deste serviço
+    // específico, em vez de incidir sobre o total do agendamento (serviço + upsells). Sem isso,
+    // um cupom "corte grátis" zerava o carrinho inteiro se o cliente tivesse adicionado extras.
+    public Guid? TargetServiceId { get; private set; }
+    public Service? TargetService { get; private set; }
+
     public bool IsActive { get; private set; }
     public int? TotalLimit { get; private set; }
-    
+
     public ICollection<UserCoupon> UserCoupons { get; private set; } = [];
 
     private Coupon() { } // EF Core
 
-    public Coupon(string title, string description, string rulesText, DiscountType discountType, decimal discountValue, string codePrefix, string colorTheme, Guid? targetBarberId, int? totalLimit)
+    public Coupon(string title, string description, string rulesText, DiscountType discountType, decimal discountValue, string codePrefix, string colorTheme, Guid? targetBarberId, int? totalLimit, Guid? targetServiceId = null)
     {
         Title = title;
         Description = description;
@@ -35,10 +41,11 @@ public class Coupon : BaseEntity
         ColorTheme = colorTheme;
         TargetBarberId = targetBarberId;
         TotalLimit = totalLimit;
+        TargetServiceId = targetServiceId;
         IsActive = true;
     }
 
-    public void Update(string title, string description, string rulesText, DiscountType discountType, decimal discountValue, string codePrefix, string colorTheme, Guid? targetBarberId, int? totalLimit, bool isActive)
+    public void Update(string title, string description, string rulesText, DiscountType discountType, decimal discountValue, string codePrefix, string colorTheme, Guid? targetBarberId, int? totalLimit, bool isActive, Guid? targetServiceId = null)
     {
         Title = title;
         Description = description;
@@ -49,6 +56,7 @@ public class Coupon : BaseEntity
         ColorTheme = colorTheme;
         TargetBarberId = targetBarberId;
         TotalLimit = totalLimit;
+        TargetServiceId = targetServiceId;
         IsActive = isActive;
         UpdatedAt = DateTime.UtcNow;
     }

@@ -27,6 +27,11 @@ public sealed class OperationalJourneyForbiddenException : UnauthorizedAccessExc
     public OperationalJourneyForbiddenException() : base("Você não tem permissão para operar esta jornada.") { }
 }
 
+public sealed class OnboardingNotCompletedException : InvalidOperationException
+{
+    public OnboardingNotCompletedException() : base("Conclua a configuração inicial da barbearia antes de abrir a operação.") { }
+}
+
 public sealed class OperationalJourneyNotFoundException : KeyNotFoundException
 {
     public OperationalJourneyNotFoundException() : base("Nenhuma jornada operacional ativa foi encontrada.") { }
