@@ -42,13 +42,17 @@ export function MinhaAgendaPage() {
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const dateStr = format(selectedDay, 'yyyy-MM-dd');
 
+  // Query key prefixada com 'professional-agenda' de propósito: é o mesmo prefixo que
+  // AtendimentoPage e MinhaAreaPage invalidam ao confirmar/iniciar/finalizar um atendimento,
+  // então uma ação em qualquer uma das telas atualiza esta também na hora (senão a Agenda
+  // ficava até 20s desatualizada mostrando o atendimento na aba errada).
   const { data: appts = [], isLoading } = useQuery<Appointment[]>({
-    queryKey: ['professional-agenda-day', dateStr],
+    queryKey: ['professional-agenda', 'day', dateStr],
     queryFn: () => appointmentsApi.getProfessionalAgenda(dateStr),
     refetchInterval: 20000,
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['professional-agenda-day'] });
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['professional-agenda'] });
 
   function useAgendaAction(fn: (id: string) => Promise<Appointment>, successMsg: string, errorMsg: string) {
     return useMutation({
@@ -73,6 +77,10 @@ export function MinhaAgendaPage() {
   }));
 
   const canNoShow = (a: Appointment) => getDelayDuration(a) !== null;
+  // Um profissional só atende um cliente por vez — o backend já rejeita um segundo Start
+  // (HasActiveAttendanceAsync), mas a Agenda tem que refletir isso ANTES do clique: com um
+  // atendimento em cadeira, "Iniciar" fica bloqueado nos outros até esse ser finalizado.
+  const hasActiveAttendance = appts.some(a => a.status === 'InProgress');
 
   const renderActions = (a: Appointment) => {
     if (a.status === 'Pending') {
@@ -92,6 +100,9 @@ export function MinhaAgendaPage() {
       return <AppointmentActionButton icon={<PhoneCall size={13} />} label="Chamar" onClick={() => callMutation.mutate(a.id)} loading={callMutation.isPending} primary />;
     }
     if (a.status === 'Confirmed' && a.operationalStage === 'Called') {
+      if (hasActiveAttendance) {
+        return <span className="text-[10px] font-bold text-right" style={{ color: 'var(--text-faint)' }}>Finalize o atendimento atual pra iniciar este</span>;
+      }
       return <AppointmentActionButton icon={<PlayCircle size={13} />} label="Iniciar" onClick={() => navigate(`/atendimento/${a.id}`)} primary />;
     }
     if (a.status === 'InProgress') {

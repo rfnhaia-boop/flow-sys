@@ -137,6 +137,9 @@ export function MinhaAreaPage() {
     .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
 
   const canNoShow = (a: Appointment) => getDelayDuration(a) !== null;
+  // Só um atendimento em cadeira por vez — o backend já rejeita um segundo Start, mas a lista
+  // tem que bloquear "Iniciar" nos outros chamados enquanto o atual não for finalizado.
+  const hasActiveAttendance = list.some(a => a.status === 'InProgress');
 
   const renderActions = (a: Appointment) => {
     if (a.status === 'Pending') {
@@ -156,6 +159,9 @@ export function MinhaAreaPage() {
       return <AppointmentActionButton icon={<PhoneCall size={12} />} label="Chamar" onClick={() => callMutation.mutate(a.id)} loading={callMutation.isPending} primary />;
     }
     if (a.status === 'Confirmed' && a.operationalStage === 'Called') {
+      if (hasActiveAttendance) {
+        return <span className="text-[10px] font-bold text-right" style={{ color: 'var(--text-faint)' }}>Finalize o atual pra iniciar</span>;
+      }
       return <AppointmentActionButton icon={<PlayCircle size={12} />} label="Iniciar" onClick={() => navigate(`/atendimento/${a.id}`)} primary />;
     }
     if (a.status === 'InProgress') {
