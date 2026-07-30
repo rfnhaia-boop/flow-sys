@@ -19,6 +19,7 @@ public class AppointmentService(
     IRepository<AppointmentUpsellItem> upsellItemRepo,
     IRepository<Professional> professionalRepo,
     IRepository<ProfessionalServiceCommission> serviceCommissionRepo,
+    IRepository<ProfessionalDisabledService> disabledServiceRepo,
     IRepository<UserCoupon> userCouponRepo,
     IRepository<Coupon> couponRepo,
     IRepository<DayOff> dayOffRepo,
@@ -138,7 +139,7 @@ public class AppointmentService(
                 if (professional == null || professional.BarberProfileId != dto.BarberProfileId || !professional.IsActive)
                     throw new KeyNotFoundException("Profissional não encontrado.");
 
-                if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct))
+                if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId))
                     throw new InvalidOperationException("Horário fora da disponibilidade do profissional.");
 
                 resolvedProfessionalId = professional.Id;
@@ -155,7 +156,7 @@ public class AppointmentService(
                 }
                 else
                 {
-                    resolvedProfessionalId = await AutoAssignProfessionalAsync(barber, activeProfessionals, dayOfWeek, scheduledUtc, endTime, ct)
+                    resolvedProfessionalId = await AutoAssignProfessionalAsync(barber, activeProfessionals, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId)
                         ?? throw new InvalidOperationException("Nenhum profissional disponível nesse horário.");
 
                     professional = activeProfessionals.First(p => p.Id == resolvedProfessionalId.Value);
@@ -338,6 +339,9 @@ public class AppointmentService(
             professional = await professionalRepo.GetByIdAsync(dto.ProfessionalId.Value, ct);
             if (professional == null || professional.BarberProfileId != barber.Id || !professional.IsActive)
                 throw new KeyNotFoundException("Profissional não encontrado.");
+
+            if ((await disabledServiceRepo.FindAsync(d => d.ProfessionalId == professional.Id && d.ServiceId == dto.ServiceId, ct)).Any())
+                throw new InvalidOperationException("Este profissional não atende esse serviço.");
         }
 
         var now = DateTime.UtcNow;
@@ -448,7 +452,7 @@ public class AppointmentService(
                 if (professional == null || professional.BarberProfileId != barber.Id || !professional.IsActive)
                     throw new KeyNotFoundException("Profissional não encontrado.");
 
-                if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct))
+                if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId))
                     throw new InvalidOperationException("Horário fora da disponibilidade do profissional.");
             }
 
@@ -500,6 +504,9 @@ public class AppointmentService(
 
         var service = barber.Services.FirstOrDefault(s => s.Id == dto.ServiceId)
             ?? throw new KeyNotFoundException("Serviço não encontrado.");
+
+        if ((await disabledServiceRepo.FindAsync(d => d.ProfessionalId == professional.Id && d.ServiceId == dto.ServiceId, ct)).Any())
+            throw new InvalidOperationException("Você não atende esse serviço.");
 
         User? clientUser = null;
         ClientProfile? clientProfile = null;
@@ -622,7 +629,7 @@ public class AppointmentService(
         var endTime = scheduledUtc.AddMinutes(service.DurationMinutes);
         var dayOfWeek = (DayOfWeekEnum)scheduledUtc.DayOfWeek;
 
-        if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct))
+        if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId))
             throw new InvalidOperationException("Horário fora da sua disponibilidade.");
 
         Appointment appointment;
@@ -687,6 +694,9 @@ public class AppointmentService(
                     var professional = await professionalRepo.GetByIdAsync(professionalId.Value, ct);
                     if (professional == null || professional.BarberProfileId != barberProfileId || !professional.IsActive)
                         throw new KeyNotFoundException("Profissional não encontrado.");
+
+                    if ((await disabledServiceRepo.FindAsync(d => d.ProfessionalId == professionalId.Value && d.ServiceId == appointment.ServiceId, ct)).Any())
+                        throw new InvalidOperationException("Este profissional não atende esse serviço.");
 
                     // Reatribuir pra um profissional ocupado nesse horário não é permitido — o profissional
                     // anterior é preservado (a exceção interrompe antes de qualquer chamada a AssignProfessional).
@@ -1153,6 +1163,10 @@ public class AppointmentService(
             if (professional == null || professional.BarberProfileId != barberProfileId || !professional.IsActive)
                 throw new KeyNotFoundException("Profissional não encontrado.");
 
+            // Profissional desabilitou esse serviço explicitamente — não atende, sem checar agenda.
+            if ((await disabledServiceRepo.FindAsync(d => d.ProfessionalId == professionalId.Value && d.ServiceId == serviceId, ct)).Any())
+                return [];
+
             var availability = ResolveEffectiveAvailability(barber.Availabilities, professionalId, dayOfWeek);
             if (availability == null || await IsOnDayOffAsync(barberProfileId, professionalId, date, ct))
                 return [];
@@ -1182,9 +1196,16 @@ public class AppointmentService(
 
         // "Qualquer profissional": um horário aparece disponível se pelo menos um profissional
         // ativo consegue atender naquele instante — união das agendas individuais, não interseção.
+        // Quem desabilitou esse serviço específico nem entra na união.
+        var disabledProfessionalIds = (await disabledServiceRepo.FindAsync(d => d.ServiceId == serviceId, ct))
+            .Select(d => d.ProfessionalId)
+            .ToHashSet();
+
         var merged = new Dictionary<DateTime, bool>();
         foreach (var pro in activeProfessionals)
         {
+            if (disabledProfessionalIds.Contains(pro.Id)) continue;
+
             var availability = ResolveEffectiveAvailability(barber.Availabilities, pro.Id, dayOfWeek);
             if (availability == null || await IsOnDayOffAsync(barberProfileId, pro.Id, date, ct))
                 continue;
@@ -1274,8 +1295,13 @@ public class AppointmentService(
         return blocks.ToList();
     }
 
-    private async Task<bool> IsProfessionalAvailableAsync(BarberProfile barber, Guid? professionalId, DayOfWeekEnum dayOfWeek, DateTime scheduledUtc, DateTime endUtc, CancellationToken ct)
+    private async Task<bool> IsProfessionalAvailableAsync(BarberProfile barber, Guid? professionalId, DayOfWeekEnum dayOfWeek, DateTime scheduledUtc, DateTime endUtc, CancellationToken ct, Guid? serviceId = null)
     {
+        // Profissional desabilitou esse serviço explicitamente — não atende, independente de horário.
+        if (professionalId.HasValue && serviceId.HasValue &&
+            (await disabledServiceRepo.FindAsync(d => d.ProfessionalId == professionalId.Value && d.ServiceId == serviceId.Value, ct)).Any())
+            return false;
+
         var availability = ResolveEffectiveAvailability(barber.Availabilities, professionalId, dayOfWeek);
         if (availability == null) return false;
 
@@ -1299,7 +1325,7 @@ public class AppointmentService(
     // folga + sem conflito), escolhe quem tem menos minutos agendados naquele dia. Empate é
     // resolvido por nome e, em último caso, por Id — nunca por sorteio, sempre determinístico.
     private async Task<Guid?> AutoAssignProfessionalAsync(BarberProfile barber, List<Professional> activeProfessionals,
-        DayOfWeekEnum dayOfWeek, DateTime scheduledUtc, DateTime endUtc, CancellationToken ct)
+        DayOfWeekEnum dayOfWeek, DateTime scheduledUtc, DateTime endUtc, CancellationToken ct, Guid? serviceId = null)
     {
         var candidates = new List<(Professional Professional, int MinutesScheduledToday)>();
         // scheduledUtc.Date puro quebraria pra horários entre 21h e 23h59 BRT (já é o dia UTC seguinte).
@@ -1307,7 +1333,7 @@ public class AppointmentService(
 
         foreach (var pro in activeProfessionals)
         {
-            if (!await IsProfessionalAvailableAsync(barber, pro.Id, dayOfWeek, scheduledUtc, endUtc, ct))
+            if (!await IsProfessionalAvailableAsync(barber, pro.Id, dayOfWeek, scheduledUtc, endUtc, ct, serviceId))
                 continue;
 
             if (await appointmentRepo.HasScheduledConflictAsync(barber.Id, pro.Id, scheduledUtc, endUtc, null, ct))

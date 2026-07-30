@@ -221,14 +221,95 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
     [HttpGet("barber/{barberProfileId:guid}")]
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<ProfessionalDto>>> GetByBarber(
-        Guid barberProfileId, [FromServices] AppDbContext db, CancellationToken ct)
+        Guid barberProfileId, [FromQuery] Guid? serviceId, [FromServices] AppDbContext db, CancellationToken ct)
     {
-        var professionals = await db.Set<Professional>()
-            .Where(p => p.BarberProfileId == barberProfileId && p.IsActive)
-            .OrderBy(p => p.Name)
-            .ToListAsync(ct);
+        var query = db.Set<Professional>()
+            .Where(p => p.BarberProfileId == barberProfileId && p.IsActive);
+
+        // Cliente já escolheu o serviço: só entram profissionais que não desabilitaram esse
+        // serviço (ausência de linha em ProfessionalDisabledServices = atende, por padrão).
+        if (serviceId.HasValue)
+        {
+            var disabledFor = await db.Set<ProfessionalDisabledService>()
+                .Where(d => d.ServiceId == serviceId.Value)
+                .Select(d => d.ProfessionalId)
+                .ToListAsync(ct);
+            query = query.Where(p => !disabledFor.Contains(p.Id));
+        }
+
+        var professionals = await query.OrderBy(p => p.Name).ToListAsync(ct);
 
         return Ok(professionals.Select(MapToDto));
+    }
+
+    [HttpGet("{id:guid}/disabled-services")]
+    [Authorize]
+    public async Task<IActionResult> GetDisabledServices(Guid id, [FromServices] AppDbContext db, CancellationToken ct)
+    {
+        var professional = await db.Set<Professional>().FindAsync([id], ct);
+        if (professional == null) return NotFound();
+
+        Guid barberProfileId;
+        if (User.IsInRole("Barber"))
+        {
+            var barber = await barberRepo.GetByUserIdAsync(UserId, ct);
+            if (barber == null || professional.BarberProfileId != barber.Id) return NotFound();
+            barberProfileId = barber.Id;
+        }
+        else if (User.IsInRole("Professional"))
+        {
+            if (professional.UserId != UserId) return Forbid();
+            barberProfileId = professional.BarberProfileId;
+        }
+        else return Forbid();
+
+        var services = await db.Set<Service>()
+            .Where(s => s.BarberProfileId == barberProfileId && s.IsActive)
+            .OrderBy(s => s.Name)
+            .ToListAsync(ct);
+
+        var disabled = await db.Set<ProfessionalDisabledService>()
+            .Where(d => d.ProfessionalId == id)
+            .Select(d => d.ServiceId)
+            .ToListAsync(ct);
+
+        return Ok(services.Select(s => new
+        {
+            serviceId = s.Id,
+            serviceName = s.Name,
+            servicePrice = s.Price,
+            enabled = !disabled.Contains(s.Id),
+        }));
+    }
+
+    [HttpPut("{id:guid}/disabled-services/{serviceId:guid}")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> SetServiceEnabled(Guid id, Guid serviceId, [FromBody] SetServiceEnabledInput input, [FromServices] AppDbContext db, CancellationToken ct)
+    {
+        var barber = await barberRepo.GetByUserIdAsync(UserId, ct);
+        if (barber == null) return NotFound();
+
+        var professional = await db.Set<Professional>().FindAsync([id], ct);
+        if (professional == null || professional.BarberProfileId != barber.Id) return NotFound();
+
+        var service = await db.Set<Service>().FindAsync([serviceId], ct);
+        if (service == null || service.BarberProfileId != barber.Id) return NotFound();
+
+        var existing = await db.Set<ProfessionalDisabledService>()
+            .FirstOrDefaultAsync(d => d.ProfessionalId == id && d.ServiceId == serviceId, ct);
+
+        if (input.Enabled)
+        {
+            if (existing != null) db.Set<ProfessionalDisabledService>().Remove(existing);
+        }
+        else if (existing == null)
+        {
+            await db.Set<ProfessionalDisabledService>().AddAsync(
+                ProfessionalDisabledService.Create(id, serviceId), ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPost]
@@ -725,6 +806,8 @@ public record CreateProfessionalAccessInput(string Email, string Password);
 public record ResetProfessionalPasswordInput(string Password);
 
 public record SetServiceCommissionInput(decimal? ServiceCommissionPercent);
+
+public record SetServiceEnabledInput(bool Enabled);
 
 public record SetGoalInput(decimal Amount);
 

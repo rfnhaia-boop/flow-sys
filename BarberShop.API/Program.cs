@@ -178,6 +178,7 @@ builder.Services.AddScoped<IRepository<Product>, BaseRepository<Product>>();
 builder.Services.AddScoped<IRepository<AppointmentUpsellItem>, BaseRepository<AppointmentUpsellItem>>();
 builder.Services.AddScoped<IRepository<Professional>, BaseRepository<Professional>>();
 builder.Services.AddScoped<IRepository<ProfessionalServiceCommission>, BaseRepository<ProfessionalServiceCommission>>();
+builder.Services.AddScoped<IRepository<ProfessionalDisabledService>, BaseRepository<ProfessionalDisabledService>>();
 builder.Services.AddScoped<IRepository<BarberStaffMembership>, BaseRepository<BarberStaffMembership>>();
 builder.Services.AddScoped<IRepository<AppointmentEvent>, BaseRepository<AppointmentEvent>>();
 builder.Services.AddScoped<IRepository<OperationalCashMovement>, BaseRepository<OperationalCashMovement>>();

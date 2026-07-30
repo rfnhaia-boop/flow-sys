@@ -119,8 +119,8 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   });
 
   const { data: professionals, isError: professionalsError, refetch: refetchProfessionals } = useQuery({
-    queryKey: ['barber-professionals', barberInfo?.id],
-    queryFn: () => professionalsApi.getByBarber(barberInfo.id),
+    queryKey: ['barber-professionals', barberInfo?.id, selectedServiceId],
+    queryFn: () => professionalsApi.getByBarber(barberInfo.id, selectedServiceId ?? undefined),
     enabled: !!barberInfo?.id,
   });
 

@@ -292,7 +292,8 @@ export const staffApi = {
 
 export const professionalsApi = {
   getMine: () => api.get<ProfessionalItem[]>('/professionals/my').then(r => r.data),
-  getByBarber: (barberProfileId: string) => api.get<ProfessionalItem[]>(`/professionals/barber/${barberProfileId}`).then(r => r.data),
+  getByBarber: (barberProfileId: string, serviceId?: string) =>
+    api.get<ProfessionalItem[]>(`/professionals/barber/${barberProfileId}`, { params: { serviceId } }).then(r => r.data),
   create: (data: { name: string; phone?: string; photo?: File; productCommissionPercent?: number; serviceCommissionPercent?: number }) => {
     const form = new FormData();
     form.append('Name', data.name);
@@ -344,6 +345,10 @@ export const professionalsApi = {
     api.get<ServiceCommissionItem[]>(`/professionals/${id}/service-commissions`).then(r => r.data),
   setServiceCommission: (id: string, serviceId: string, serviceCommissionPercent: number | null) =>
     api.put(`/professionals/${id}/service-commissions/${serviceId}`, { serviceCommissionPercent }).then(() => undefined),
+  getDisabledServices: (id: string) =>
+    api.get<DisabledServiceItem[]>(`/professionals/${id}/disabled-services`).then(r => r.data),
+  setServiceEnabled: (id: string, serviceId: string, enabled: boolean) =>
+    api.put(`/professionals/${id}/disabled-services/${serviceId}`, { enabled }).then(() => undefined),
 };
 
 export interface PendingSettlement {
@@ -358,6 +363,13 @@ export interface ServiceCommissionItem {
   serviceName: string;
   servicePrice: number;
   overridePercent: number | null;
+}
+
+export interface DisabledServiceItem {
+  serviceId: string;
+  serviceName: string;
+  servicePrice: number;
+  enabled: boolean;
 }
 
 export interface FinancialSummary {

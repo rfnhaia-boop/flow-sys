@@ -46,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Professional> Professionals => Set<Professional>();
     public DbSet<ProfessionalPhoto> ProfessionalPhotos => Set<ProfessionalPhoto>();
     public DbSet<ProfessionalServiceCommission> ProfessionalServiceCommissions => Set<ProfessionalServiceCommission>();
+    public DbSet<ProfessionalDisabledService> ProfessionalDisabledServices => Set<ProfessionalDisabledService>();
     public DbSet<BarberStaffMembership> BarberStaffMemberships => Set<BarberStaffMembership>();
     public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
     public DbSet<OperationalJourney> OperationalJourneys => Set<OperationalJourney>();
@@ -139,6 +140,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.ProfessionalId, x.ServiceId }).IsUnique();
             e.Property(x => x.ServiceCommissionPercent).HasColumnType("decimal(5,2)");
+            e.HasOne(x => x.Professional).WithMany()
+                .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Service).WithMany()
+                .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ProfessionalDisabledService
+        modelBuilder.Entity<ProfessionalDisabledService>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.ProfessionalId, x.ServiceId }).IsUnique();
             e.HasOne(x => x.Professional).WithMany()
                 .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Service).WithMany()

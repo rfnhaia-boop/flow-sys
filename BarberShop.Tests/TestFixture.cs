@@ -43,6 +43,7 @@ public static class TestFixture
         new BaseRepository<AppointmentUpsellItem>(db),
         new BaseRepository<Professional>(db),
         new BaseRepository<ProfessionalServiceCommission>(db),
+        new BaseRepository<ProfessionalDisabledService>(db),
         new BaseRepository<UserCoupon>(db),
         new BaseRepository<Coupon>(db),
         new BaseRepository<DayOff>(db),

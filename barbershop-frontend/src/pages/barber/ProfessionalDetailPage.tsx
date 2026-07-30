@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Loader2, Calendar, Users, DollarSign, TrendingUp, Clock, User, ImagePlus, X, Camera, KeyRound, CheckCircle2, RotateCcw, Percent, CalendarClock } from 'lucide-react';
+import { ArrowLeft, Loader2, Calendar, Users, DollarSign, TrendingUp, Clock, User, ImagePlus, X, Camera, KeyRound, CheckCircle2, RotateCcw, Percent, CalendarClock, Scissors } from 'lucide-react';
 import { professionalsApi, availabilityApi } from '../../api/services';
 import { WeeklyAvailabilityEditor } from '../../components/availability/WeeklyAvailabilityEditor';
 import { SchedulingExceptionsPanel } from '../../components/availability/SchedulingExceptionsPanel';
@@ -83,6 +83,19 @@ export function ProfessionalDetailPage() {
       professionalsApi.setServiceCommission(id!, serviceId, percent),
     onSuccess: () => { toast.success('Comissão atualizada.'); qc.invalidateQueries({ queryKey: ['professional-service-commissions', id] }); },
     onError: () => toast.error('Erro ao salvar comissão.'),
+  });
+
+  const { data: disabledServices } = useQuery({
+    queryKey: ['professional-disabled-services', id],
+    queryFn: () => professionalsApi.getDisabledServices(id!),
+    enabled: !!id,
+  });
+
+  const setServiceEnabledMutation = useMutation({
+    mutationFn: ({ serviceId, enabled }: { serviceId: string; enabled: boolean }) =>
+      professionalsApi.setServiceEnabled(id!, serviceId, enabled),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['professional-disabled-services', id] }),
+    onError: () => toast.error('Erro ao atualizar serviço.'),
   });
 
   const { data: availabilityDays, isLoading: loadingAvailability, isError: availabilityError } = useQuery({
@@ -250,6 +263,45 @@ export function ProfessionalDetailPage() {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+
+        {/* Serviços que atende */}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-3">
+            <Scissors size={14} style={{ color: '#c9a35a' }} />
+            <h2 className="text-sm font-bold text-white">Serviços que atende</h2>
+          </div>
+          <p className="text-[11px] mb-3" style={{ color: 'var(--text-faint)' }}>
+            Por padrão esse profissional atende todos os serviços da barbearia. Desative os que ele não faz — o cliente não vai poder escolher ele pra esses serviços.
+          </p>
+          {!disabledServices?.length ? (
+            <div className="rounded-2xl p-6 text-center" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Nenhum serviço cadastrado ainda.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {disabledServices.map(ds => (
+                <div key={ds.serviceId} className="flex items-center gap-3 rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-white truncate">{ds.serviceName}</p>
+                    <p className="text-[10px]" style={{ color: 'var(--text-faint)' }}>R$ {ds.servicePrice.toFixed(2)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={setServiceEnabledMutation.isPending}
+                    onClick={() => setServiceEnabledMutation.mutate({ serviceId: ds.serviceId, enabled: !ds.enabled })}
+                    className="relative w-11 h-6 rounded-full flex-shrink-0 transition-all disabled:opacity-40"
+                    style={{ background: ds.enabled ? 'rgba(47,191,113,0.35)' : 'rgba(255,255,255,0.1)' }}
+                  >
+                    <span
+                      className="absolute top-0.5 w-5 h-5 rounded-full transition-all"
+                      style={{ left: ds.enabled ? '22px' : '2px', background: ds.enabled ? '#2FBF71' : 'var(--text-faint)' }}
+                    />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

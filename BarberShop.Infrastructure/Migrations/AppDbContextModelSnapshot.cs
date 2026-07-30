@@ -1332,6 +1332,37 @@ namespace BarberShop.Infrastructure.Migrations
                     b.ToTable("Professionals");
                 });
 
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalDisabledService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("ProfessionalId", "ServiceId")
+                        .IsUnique();
+
+                    b.ToTable("ProfessionalDisabledServices");
+                });
+
             modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalPhoto", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2144,6 +2175,25 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Navigation("BarberProfile");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalDisabledService", b =>
+                {
+                    b.HasOne("BarberShop.Domain.Entities.Professional", "Professional")
+                        .WithMany()
+                        .HasForeignKey("ProfessionalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberShop.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Professional");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("BarberShop.Domain.Entities.ProfessionalPhoto", b =>
