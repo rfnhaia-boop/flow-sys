@@ -194,6 +194,14 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
         return Ok(result);
     }
 
+    [HttpPost("professional-scheduled")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<AppointmentDto>> ProfessionalCreateScheduled([FromBody] CreateScheduledAppointmentDto dto, CancellationToken ct)
+    {
+        var result = await appointmentService.ProfessionalCreateScheduledAsync(UserId, dto, ct);
+        return Ok(result);
+    }
+
     [HttpGet("professional/me")]
     [Authorize(Roles = "Professional")]
     public async Task<ActionResult<IEnumerable<AppointmentDto>>> GetProfessionalAgenda([FromQuery] DateTime? date, CancellationToken ct)

@@ -128,6 +128,8 @@ export const appointmentsApi = {
   professionalRemoveSaleItem: (id: string, itemId: string) => api.delete<Appointment>(`/appointments/${id}/professional-sell/${itemId}`).then(r => r.data),
   professionalCreateWalkIn: (data: { clientName: string; clientPhone?: string; serviceId: string; notes?: string }) =>
     api.post<Appointment>('/appointments/professional-walkin', data).then(r => r.data),
+  professionalCreateScheduled: (data: { clientName: string; clientPhone?: string; serviceId: string; scheduledAt: string; notes?: string }) =>
+    api.post<Appointment>('/appointments/professional-scheduled', data).then(r => r.data),
   // Entrega 3, Bloco 2.16 — endpoints já existiam no backend, faltava conectar no front.
   professionalCheckIn: (id: string) => api.put<Appointment>(`/appointments/${id}/professional-checkin`).then(r => r.data),
   professionalCall: (id: string) => api.put<Appointment>(`/appointments/${id}/professional-call`).then(r => r.data),

@@ -576,6 +576,96 @@ public class AppointmentService(
         };
     }
 
+    // Profissional agendando pra um cliente que prefere outro dia/horário, em vez de atender
+    // agora — mesma resolução de cliente do walk-in do profissional, mas sem check-in
+    // (fica Confirmado pra data futura, igual CreateScheduledForClientAsync). O profissional
+    // é sempre ele mesmo (resolvido pelo token), nunca escolhido no dto.
+    public async Task<AppointmentDto> ProfessionalCreateScheduledAsync(Guid professionalUserId, CreateScheduledAppointmentDto dto, CancellationToken ct = default)
+    {
+        var professional = (await professionalRepo.FindAsync(p => p.UserId == professionalUserId, ct)).FirstOrDefault()
+            ?? throw new KeyNotFoundException("Acesso de profissional não encontrado.");
+
+        var barber = await barberRepo.GetWithDetailsAsync(professional.BarberProfileId, ct)
+            ?? throw new KeyNotFoundException("Barbeiro não encontrado.");
+
+        var service = barber.Services.FirstOrDefault(s => s.Id == dto.ServiceId)
+            ?? throw new KeyNotFoundException("Serviço não encontrado.");
+
+        User? clientUser = null;
+        ClientProfile? clientProfile = null;
+
+        if (!string.IsNullOrWhiteSpace(dto.ClientPhone))
+        {
+            clientUser = (await userRepo.FindAsync(u => u.Phone == dto.ClientPhone && u.UserType == UserType.Client, ct)).FirstOrDefault();
+            if (clientUser != null)
+            {
+                var profiles = await clientProfileRepo.FindAsync(p => p.UserId == clientUser.Id, ct);
+                clientProfile = profiles.FirstOrDefault();
+            }
+        }
+
+        if (clientProfile == null)
+        {
+            var placeholderEmail = $"walkin-{Guid.NewGuid():N}@flow.local";
+            var randomPassword = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString(), 12);
+            var newUser = User.CreateClient(dto.ClientName, placeholderEmail, randomPassword, dto.ClientPhone ?? "");
+            await userRepo.AddAsync(newUser, ct);
+            await userRepo.SaveChangesAsync(ct);
+
+            clientUser = newUser;
+            var profiles = await clientProfileRepo.FindAsync(p => p.UserId == newUser.Id, ct);
+            clientProfile = profiles.FirstOrDefault()
+                ?? throw new InvalidOperationException("Erro ao criar perfil de cliente avulso.");
+        }
+
+        var scheduledUtc = DateTime.SpecifyKind(dto.ScheduledAt, DateTimeKind.Utc);
+        var endTime = scheduledUtc.AddMinutes(service.DurationMinutes);
+        var dayOfWeek = (DayOfWeekEnum)scheduledUtc.DayOfWeek;
+
+        if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct))
+            throw new InvalidOperationException("Horário fora da sua disponibilidade.");
+
+        Appointment appointment;
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
+        {
+            try
+            {
+                if (await appointmentRepo.HasScheduledConflictAsync(barber.Id, professional.Id, scheduledUtc, endTime, null, ct))
+                    throw new InvalidOperationException("Horário não disponível.");
+
+                if (await HasScheduleBlockAsync(barber.Id, professional.Id, scheduledUtc, endTime, ct))
+                    throw new InvalidOperationException("Horário não disponível.");
+
+                appointment = Appointment.Create(clientProfile.Id, barber.Id, service.Id, scheduledUtc, service.DurationMinutes, dto.Notes, professional.Id);
+                appointment.Confirm();
+
+                await appointmentRepo.AddAsync(appointment, ct);
+                await appointmentRepo.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (InvalidOperationException)
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw await HandleTransactionFailureAsync(ex, transaction, "agendamento futuro (profissional)",
+                    "Não foi possível agendar — tente novamente.", ct,
+                    barberProfileId: barber.Id, professionalId: professional.Id);
+            }
+        }
+
+        var resolvedClientUser = clientUser
+            ?? throw new InvalidOperationException("Erro ao identificar o cliente do atendimento.");
+
+        return BuildDto(appointment, resolvedClientUser.Name, resolvedClientUser.Phone, barber.BarberName, barber.ShopName, service) with
+        {
+            ProfessionalId = professional.Id,
+            ProfessionalName = professional.Name,
+        };
+    }
+
     public async Task<AppointmentDto> AssignProfessionalAsync(Guid appointmentId, Guid actingUserId, Guid? professionalId, CancellationToken ct = default)
     {
         var (barberProfileId, barberName, shopName) = await ResolveActingContextAsync(actingUserId, ct);

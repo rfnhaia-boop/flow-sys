@@ -49,6 +49,7 @@ public interface IAppointmentService
     Task<AppointmentDto> ProfessionalSellServiceAsync(Guid appointmentId, Guid professionalUserId, Guid serviceId, CancellationToken ct = default);
     Task<AppointmentDto> ProfessionalRemoveSaleItemAsync(Guid appointmentId, Guid professionalUserId, Guid itemId, CancellationToken ct = default);
     Task<AppointmentDto> ProfessionalCreateWalkInAsync(Guid professionalUserId, CreateWalkInAppointmentDto dto, CancellationToken ct = default);
+    Task<AppointmentDto> ProfessionalCreateScheduledAsync(Guid professionalUserId, CreateScheduledAppointmentDto dto, CancellationToken ct = default);
 
     // Entrega 3, Bloco 2.9/2.10/2.11/2.12 — operação do dia.
     Task<AppointmentDto> CheckInAsync(Guid appointmentId, Guid barberUserId, CancellationToken ct = default);

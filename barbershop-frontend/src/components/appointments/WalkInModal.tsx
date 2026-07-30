@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { X, Loader2, UserPlus } from 'lucide-react';
 import { barbersApi, appointmentsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/client';
@@ -7,19 +8,21 @@ import { ProfessionalPicker } from './ProfessionalPicker';
 import type { Service, Appointment } from '../../types';
 import toast from 'react-hot-toast';
 
-// Entrega 3, Bloco 2.15/2.16 — walk-in/encaixe compartilhado entre dono/recepção e profissional.
-// O contexto muda só o necessário: Reception permite escolher o profissional e usa o endpoint
-// de dono/recepção; Professional fixa o próprio profissional (não mostra o seletor) e usa o
-// endpoint /professional-walkin, que já resolve o profissional pelo token no backend.
-// Ainda falta migrar DashboardPage/AgendaPage pra este componente — Bloco 4.21.
+// Entrega 3, Bloco 2.15/2.16/4.21 — walk-in/encaixe compartilhado entre dono/recepção e
+// profissional, com opção de "Atender agora" ou "Agendar" (mesmo bloco "Quando" do
+// Dashboard/Agenda). O contexto muda só o necessário: Reception permite escolher o
+// profissional e usa os endpoints de dono/recepção; Professional fixa o próprio
+// profissional (não mostra o seletor) e usa os endpoints /professional-walkin e
+// /professional-scheduled, que já resolvem o profissional pelo token no backend.
 type WalkInContext = 'Reception' | 'Professional';
+type WhenMode = 'now' | 'schedule';
 
 interface Props {
   context: WalkInContext;
   barberProfileId: string;
   professionals?: { id: string; name: string; photoUrl?: string }[];
   onClose: () => void;
-  onCreated: (appointment: Appointment) => void;
+  onCreated: (appointment: Appointment, whenMode: WhenMode) => void;
 }
 
 export function WalkInModal({ context, barberProfileId, professionals, onClose, onCreated }: Props) {
@@ -27,31 +30,66 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
+  const [whenMode, setWhenMode] = useState<WhenMode>('now');
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
 
   const { data: services, isLoading: loadingServices } = useQuery({
     queryKey: ['barber-services', barberProfileId],
     queryFn: () => barbersApi.getServices(barberProfileId) as Promise<Service[]>,
   });
 
+  const { data: availableSlots, isLoading: loadingSlots } = useQuery({
+    queryKey: ['walkin-slots', barberProfileId, serviceId, scheduleDate, professionalId],
+    queryFn: () => appointmentsApi.getSlots(barberProfileId, serviceId, scheduleDate, professionalId ?? undefined),
+    enabled: whenMode === 'schedule' && !!serviceId && !!scheduleDate,
+  });
+
   const createMutation = useMutation({
-    mutationFn: () => context === 'Professional'
-      ? appointmentsApi.professionalCreateWalkIn({
-          clientName: clientName.trim(),
-          clientPhone: clientPhone.trim() || undefined,
-          serviceId,
-        })
-      : appointmentsApi.createWalkIn({
-          clientName: clientName.trim(),
-          clientPhone: clientPhone.trim() || undefined,
-          serviceId,
-          professionalId: professionalId ?? undefined,
-        }),
+    mutationFn: () => {
+      // new Date(...).toISOString() converte o horário local (BRT) digitado pro UTC
+      // correto — mandar a string local crua faria o backend interpretar como UTC
+      // direto, deslocando o horário em 3h.
+      const scheduledAt = whenMode === 'schedule' ? new Date(`${scheduleDate}T${scheduleTime}`).toISOString() : undefined;
+
+      if (context === 'Professional') {
+        return whenMode === 'schedule'
+          ? appointmentsApi.professionalCreateScheduled({
+              clientName: clientName.trim(),
+              clientPhone: clientPhone.trim() || undefined,
+              serviceId,
+              scheduledAt: scheduledAt!,
+            })
+          : appointmentsApi.professionalCreateWalkIn({
+              clientName: clientName.trim(),
+              clientPhone: clientPhone.trim() || undefined,
+              serviceId,
+            });
+      }
+
+      return whenMode === 'schedule'
+        ? appointmentsApi.createScheduledForClient({
+            clientName: clientName.trim(),
+            clientPhone: clientPhone.trim() || undefined,
+            serviceId,
+            scheduledAt: scheduledAt!,
+            professionalId: professionalId ?? undefined,
+          })
+        : appointmentsApi.createWalkIn({
+            clientName: clientName.trim(),
+            clientPhone: clientPhone.trim() || undefined,
+            serviceId,
+            professionalId: professionalId ?? undefined,
+          });
+    },
     onSuccess: (appt) => {
-      toast.success(context === 'Professional' ? 'Atendimento iniciado!' : 'Encaixe criado!');
-      onCreated(appt);
+      toast.success(whenMode === 'schedule' ? 'Agendamento criado!' : (context === 'Professional' ? 'Atendimento iniciado!' : 'Encaixe criado!'));
+      onCreated(appt, whenMode);
     },
     onError: (err: any) => toast.error(getErrorMessage(err, 'Erro ao criar encaixe.')),
   });
+
+  const canSubmit = !!clientName.trim() && !!serviceId && (whenMode === 'now' || (!!scheduleDate && !!scheduleTime));
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)' }} onClick={onClose}>
@@ -63,7 +101,9 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <UserPlus size={16} className="text-amber-400" />
-            <h2 className="text-sm font-bold text-white">{context === 'Professional' ? 'Novo atendimento' : 'Novo encaixe (walk-in)'}</h2>
+            <h2 className="text-sm font-bold text-white">
+              {whenMode === 'schedule' ? 'Agendar horário' : (context === 'Professional' ? 'Novo atendimento' : 'Novo encaixe (walk-in)')}
+            </h2>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-white p-1">
             <X size={18} />
@@ -122,14 +162,90 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
             </div>
           )}
 
+          <div className="rounded-xl border border-zinc-800 bg-white/[0.015] p-3">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Quando</label>
+            <div className="flex gap-2 p-1 rounded-lg bg-zinc-900 border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setWhenMode('now')}
+                className="flex-1 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all"
+                style={{
+                  background: whenMode === 'now' ? '#f0b93f' : 'transparent',
+                  color: whenMode === 'now' ? '#000' : '#a1a1aa',
+                }}
+              >
+                Atender agora
+              </button>
+              <button
+                type="button"
+                onClick={() => setWhenMode('schedule')}
+                className="flex-1 py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all"
+                style={{
+                  background: whenMode === 'schedule' ? '#f0b93f' : 'transparent',
+                  color: whenMode === 'schedule' ? '#000' : '#a1a1aa',
+                }}
+              >
+                Agendar
+              </button>
+            </div>
+
+            {whenMode === 'schedule' && (
+              <div className="mt-3">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Data</label>
+                <input
+                  type="date"
+                  value={scheduleDate}
+                  onChange={e => { setScheduleDate(e.target.value); setScheduleTime(''); }}
+                  min={format(new Date(), 'yyyy-MM-dd')}
+                  className="w-full px-3 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm focus:outline-none focus:border-amber-500"
+                />
+
+                {serviceId && scheduleDate && (
+                  <div className="mt-3">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Horário</label>
+                    {loadingSlots ? (
+                      <p className="text-xs text-zinc-500 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Buscando horários...</p>
+                    ) : !availableSlots || availableSlots.length === 0 ? (
+                      <p className="text-xs text-zinc-500">Nenhum horário disponível nesse dia.</p>
+                    ) : (
+                      <div className="flex gap-2 flex-wrap max-h-32 overflow-y-auto">
+                        {availableSlots.map(slot => {
+                          const slotTime = format(new Date(slot.dateTime), 'HH:mm');
+                          const active = scheduleTime === slotTime;
+                          return (
+                            <button
+                              key={slot.dateTime}
+                              type="button"
+                              onClick={() => setScheduleTime(slotTime)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                              style={{
+                                background: active ? '#f0b93f' : 'rgba(255,255,255,0.04)',
+                                color: active ? '#000' : '#d4d4d8',
+                                border: `1px solid ${active ? '#f0b93f' : 'rgba(255,255,255,0.08)'}`,
+                              }}
+                            >
+                              {slotTime}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
-            disabled={!clientName.trim() || !serviceId || createMutation.isPending}
+            disabled={!canSubmit || createMutation.isPending}
             onClick={() => createMutation.mutate()}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold uppercase tracking-wider transition-all disabled:opacity-40"
             style={{ background: '#f0b93f', color: '#000' }}
           >
-            {createMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : (context === 'Professional' ? 'Iniciar atendimento' : 'Criar encaixe')}
+            {createMutation.isPending
+              ? <Loader2 size={16} className="animate-spin" />
+              : whenMode === 'schedule' ? 'Agendar' : (context === 'Professional' ? 'Iniciar atendimento' : 'Criar encaixe')}
           </button>
         </div>
       </div>

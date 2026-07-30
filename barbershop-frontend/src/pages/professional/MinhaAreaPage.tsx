@@ -501,7 +501,11 @@ export function MinhaAreaPage() {
           context="Professional"
           barberProfileId={me.barberProfileId}
           onClose={() => setWalkInOpen(false)}
-          onCreated={(appt) => { setWalkInOpen(false); invalidateAgenda(); navigate(`/atendimento/${appt.id}`); }}
+          onCreated={(appt, whenMode) => {
+            setWalkInOpen(false);
+            invalidateAgenda();
+            if (whenMode === 'now') navigate(`/atendimento/${appt.id}`);
+          }}
         />
       )}
     </div>
