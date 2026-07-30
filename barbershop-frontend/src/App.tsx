@@ -27,6 +27,7 @@ import { ProfessionalDetailPage } from './pages/barber/ProfessionalDetailPage';
 import { ConexoesPage } from './pages/barber/ConexoesPage';
 import { AdminProdutosPage } from './pages/barber/AdminProdutosPage';
 import { MinhaAreaPage } from './pages/professional/MinhaAreaPage';
+import { MinhaAgendaPage } from './pages/professional/MinhaAgendaPage';
 import { AtendimentoPage } from './pages/professional/AtendimentoPage';
 import { GanhosPage } from './pages/professional/GanhosPage';
 import { RankingPage } from './pages/RankingPage';
@@ -145,6 +146,7 @@ function AppRoutes() {
         <Route path="/profissionais" element={<ProtectedRoute role="Barber"><Layout><ProfissionaisPage /></Layout></ProtectedRoute>} />
         <Route path="/profissionais/:id" element={<ProtectedRoute role="Barber"><Layout><ProfessionalDetailPage /></Layout></ProtectedRoute>} />
         <Route path="/minha-area" element={<ProtectedRoute role="Professional"><Layout><MinhaAreaPage /></Layout></ProtectedRoute>} />
+        <Route path="/minha-agenda" element={<ProtectedRoute role="Professional"><Layout><MinhaAgendaPage /></Layout></ProtectedRoute>} />
         <Route path="/atendimento/:appointmentId" element={<ProtectedRoute role="Professional"><AtendimentoPage /></ProtectedRoute>} />
         <Route path="/meus-ganhos" element={<ProtectedRoute role="Professional"><Layout><GanhosPage /></Layout></ProtectedRoute>} />
         <Route path="/conexoes"      element={<ProtectedRoute role="Barber"><Layout><ConexoesPage /></Layout></ProtectedRoute>} />

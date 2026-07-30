@@ -111,6 +111,7 @@ export function Navbar() {
                       { type: 'link', to: '/relatorios', icon: <BarChart2 size={15} />, label: 'Relatórios' },
                     ] as MobileNavEntry[] : user && isProfessional ? [
                       { type: 'link', to: '/minha-area', icon: <Scissors size={15} />, label: 'Minha Área' },
+                      { type: 'link', to: '/minha-agenda', icon: <Calendar size={15} />, label: 'Agenda' },
                       { type: 'link', to: '/meus-ganhos', icon: <Wallet size={15} />, label: 'Meus Ganhos' },
                     ] as MobileNavEntry[] : user && isReceptionist ? [
                       { type: 'link', to: '/recepcao', icon: <ClipboardList size={15} />, label: 'Recepção' },
@@ -181,6 +182,7 @@ export function Navbar() {
           ) : user && isProfessional ? (
             <div className="hidden md:flex items-center gap-1 bg-[#1c1c1c]/50 p-1.5 rounded-full border border-[#2a2a2a]">
               <NavLink to="/minha-area" icon={<Scissors size={14} />} label="MINHA ÁREA" />
+              <NavLink to="/minha-agenda" icon={<Calendar size={14} />} label="AGENDA" />
               <NavLink to="/meus-ganhos" icon={<Wallet size={14} />} label="MEUS GANHOS" />
             </div>
           ) : user && isReceptionist ? (
