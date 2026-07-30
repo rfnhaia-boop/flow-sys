@@ -434,6 +434,9 @@ namespace BarberShop.Infrastructure.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AllowProfessionalsToOpenOperation")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("AverageRating")
                         .HasColumnType("decimal(3,2)");
 

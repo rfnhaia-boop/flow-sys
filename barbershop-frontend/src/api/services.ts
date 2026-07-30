@@ -326,7 +326,7 @@ export const professionalsApi = {
     api.post(`/professionals/${id}/access`, { email, password }).then(r => r.data),
   resetPassword: (id: string, password: string) =>
     api.post(`/professionals/${id}/access/reset-password`, { password }),
-  getMe: () => api.get<{ id: string; name: string; phone?: string; photoUrl?: string; productCommissionPercent: number; serviceCommissionPercent: number; monthlyGoal: number; operationalStatus: 'Offline' | 'Available' | 'Paused'; barberProfileId: string; shopName: string }>('/professionals/me').then(r => r.data),
+  getMe: () => api.get<{ id: string; name: string; phone?: string; photoUrl?: string; productCommissionPercent: number; serviceCommissionPercent: number; monthlyGoal: number; operationalStatus: 'Offline' | 'Available' | 'Paused'; barberProfileId: string; shopName: string; canOpenOperation: boolean }>('/professionals/me').then(r => r.data),
   setMyOperationalStatus: (status: 'Offline' | 'Available' | 'Paused') => api.put<{ operationalStatus: 'Offline' | 'Available' | 'Paused' }>('/professionals/me/operational-status', { status }).then(r => r.data),
   setMyGoal: (amount: number) => api.put('/professionals/me/goal', { amount }).then(() => undefined),
   setGoal: (id: string, amount: number) => api.put(`/professionals/${id}/goal`, { amount }).then(() => undefined),

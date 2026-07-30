@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Lock, PlayCircle, Square, Loader2 } from 'lucide-react';
 import { useOperationalJourney } from '@/hooks/useOperationalJourney';
 import { useAuth } from '@/contexts/AuthContext';
+import { professionalsApi } from '@/api/services';
 import { EndOperationModal } from './EndOperationModal';
 
 // Banner funcional pras telas do dia a dia (Dashboard, Agenda, Minha Área do profissional).
@@ -14,7 +16,20 @@ import { EndOperationModal } from './EndOperationModal';
 export function OperationStatusBanner() {
   const { status, summary, isLoading, isOpening, isClosing, error, openJourney, closeJourney } = useOperationalJourney();
   const { user } = useAuth();
-  const canManage = user?.userType === 'Barber' || user?.userType === 'Receptionist';
+
+  // Profissional só pode abrir/fechar a jornada se a barbearia tiver ligado essa
+  // permissão explicitamente (BarberProfile.AllowProfessionalsToOpenOperation).
+  const { data: professionalMe } = useQuery({
+    queryKey: ['professional-me-can-open-operation'],
+    queryFn: () => professionalsApi.getMe(),
+    enabled: user?.userType === 'Professional',
+    staleTime: 60000,
+  });
+
+  const canManage =
+    user?.userType === 'Barber' ||
+    user?.userType === 'Receptionist' ||
+    (user?.userType === 'Professional' && !!professionalMe?.canOpenOperation);
 
   const [openFormVisible, setOpenFormVisible] = useState(false);
   const [openingCash, setOpeningCash] = useState('0');

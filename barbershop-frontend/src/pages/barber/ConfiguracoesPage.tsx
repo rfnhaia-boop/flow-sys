@@ -40,6 +40,19 @@ export function ConfiguracoesPage() {
     queryFn: () => api.get('/barbers/me').then(r => r.data),
   });
 
+  // Permissão separada porque não faz parte do DTO público (BarberProfileDto é
+  // compartilhado com a busca pública de barbearias).
+  const { data: allowProfessionalsData } = useQuery({
+    queryKey: ['allow-professionals-to-open-operation'],
+    queryFn: () => api.get<{ allow: boolean }>('/barbers/allow-professionals-to-open-operation').then(r => r.data),
+  });
+
+  const toggleAllowProfessionalsOpen = useMutation({
+    mutationFn: (allow: boolean) => api.put('/barbers/allow-professionals-to-open-operation', { allow }),
+    onSuccess: () => { toast.success('Preferência salva!'); qc.invalidateQueries({ queryKey: ['allow-professionals-to-open-operation'] }); },
+    onError: () => toast.error('Erro ao salvar preferência.'),
+  });
+
   // Carrega disponibilidade atual (Entrega 3 — formato de múltiplos períodos por dia)
   const { data: availData, isLoading: loadingAvail, isError: availError } = useQuery({
     queryKey: ['my-availability'],
@@ -256,6 +269,32 @@ export function ConfiguracoesPage() {
                 <div className="mt-6 pt-2">
                   <SchedulingExceptionsPanel mode="general" />
                 </div>
+
+                <Section title="Abertura da operação">
+                  <div
+                    onClick={() => toggleAllowProfessionalsOpen.mutate(!(allowProfessionalsData?.allow ?? false))}
+                    className="flex items-center gap-4 p-4 sm:p-5 rounded-[24px] border-2 cursor-pointer transition-all duration-300"
+                    style={{
+                      borderColor: allowProfessionalsData?.allow ? 'var(--gold)' : 'var(--line)',
+                      background: allowProfessionalsData?.allow ? 'var(--gold-soft)' : 'transparent',
+                    }}
+                  >
+                    <div className="flex-1 min-w-0 font-sans">
+                      <p className="font-black text-white text-xs sm:text-sm uppercase tracking-wider">Profissionais podem abrir/fechar a operação</p>
+                      <p className="text-[10px] sm:text-xs text-zinc-550 mt-0.5">
+                        Se ligado, qualquer profissional da equipe pode abrir e fechar a jornada do dia sozinho, sem precisar de você ou da recepção.
+                      </p>
+                    </div>
+                    <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors"
+                      style={{
+                        borderColor: allowProfessionalsData?.allow ? 'var(--gold)' : 'var(--line)',
+                        backgroundColor: allowProfessionalsData?.allow ? 'var(--gold)' : 'transparent',
+                      }}
+                    >
+                      {allowProfessionalsData?.allow && <Check size={11} className="text-black stroke-[3]" />}
+                    </div>
+                  </div>
+                </Section>
               </div>
             )}
 

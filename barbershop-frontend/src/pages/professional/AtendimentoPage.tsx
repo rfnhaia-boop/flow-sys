@@ -299,7 +299,14 @@ export function AtendimentoPage() {
   const startMutation = useMutation({
     mutationFn: (id: string) => appointmentsApi.professionalStart(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['professional-agenda'] }),
-    onError: () => toast.error('Erro ao iniciar atendimento.'),
+    onError: (err: any) => {
+      // Sem isso a tela ficava travada mostrando cronômetro/finalizar pra um
+      // atendimento que na verdade nunca começou no servidor (ex: profissional
+      // já em outro atendimento) — o usuário via "Em Atendimento" e depois um
+      // segundo erro travado ao tentar finalizar, sem entender por quê.
+      toast.error(err?.response?.data?.message || 'Não foi possível iniciar esse atendimento.');
+      navigate('/minha-area', { replace: true });
+    },
   });
 
   // Se chegou aqui com o agendamento ainda só confirmado, inicia automaticamente.

@@ -9,12 +9,22 @@ namespace BarberShop.Application.OperationalJourneys;
 public sealed class CloseOperationalJourneyHandler(
     IOperationalJourneyAccessResolver accessResolver,
     IOperationalJourneyRepository journeyRepository,
+    IBarberRepository barberRepository,
+    IUserRepository userRepository,
     IUnitOfWork unitOfWork) : ICloseOperationalJourneyHandler
 {
     public async Task<ClosedOperationalJourneyDto> HandleAsync(CloseOperationalJourneyCommand command, CancellationToken ct = default)
     {
         CloseOperationalJourneyValidator.Validate(command);
         var barberProfileId = await accessResolver.ResolveBarberProfileIdAsync(command.ActingUserId, ct);
+
+        var actingUser = await userRepository.GetByIdAsync(command.ActingUserId, ct);
+        if (actingUser?.UserType == UserType.Professional)
+        {
+            var barber = await barberRepository.GetByIdAsync(barberProfileId, ct);
+            if (barber == null || !barber.AllowProfessionalsToOpenOperation)
+                throw new OperationalJourneyForbiddenException();
+        }
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
         try

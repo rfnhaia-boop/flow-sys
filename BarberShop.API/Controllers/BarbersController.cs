@@ -80,6 +80,30 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
         return NoContent();
     }
 
+    [HttpGet("allow-professionals-to-open-operation")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> GetAllowProfessionalsToOpenOperation(CancellationToken ct)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+        return Ok(new { allow = barber.AllowProfessionalsToOpenOperation });
+    }
+
+    [HttpPut("allow-professionals-to-open-operation")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> SetAllowProfessionalsToOpenOperation([FromBody] SetAllowProfessionalsToOpenOperationDto dto, CancellationToken ct)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var barber = await barberRepo.GetByUserIdAsync(userId, ct);
+        if (barber == null) return NotFound();
+
+        barber.SetAllowProfessionalsToOpenOperation(dto.Allow);
+        barberRepo.Update(barber);
+        await barberRepo.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpPut("profile")]
     [Authorize(Roles = "Barber")]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateBarberProfileDto dto, CancellationToken ct)

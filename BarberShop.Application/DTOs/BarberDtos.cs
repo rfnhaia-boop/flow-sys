@@ -70,6 +70,8 @@ public record UpdateBarberProfileDto(
 
 public record SetBarberGoalDto(decimal Amount);
 
+public record SetAllowProfessionalsToOpenOperationDto(bool Allow);
+
 public record ServiceDto(Guid Id, string Name, string? Description, decimal Price, int DurationMinutes, string? ImageUrl, string Category);
 
 public record CreateServiceDto(string Name, string? Description, decimal Price, int DurationMinutes, string Category);

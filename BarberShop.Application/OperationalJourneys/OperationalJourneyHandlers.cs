@@ -32,8 +32,10 @@ public sealed class OperationalJourneyAccessResolver(
                 return membership.BarberProfileId;
         }
 
-        // Profissional só tem acesso de leitura (GetCurrent) — abrir/fechar jornada continua
-        // restrito a Barber/Receptionist no controller ([Authorize] por action).
+        // Resolução de perfil pro Professional não depende de permissão nenhuma — ele
+        // sempre pode consultar (GetCurrent). Abrir/fechar jornada checa
+        // BarberProfile.AllowProfessionalsToOpenOperation dentro do próprio handler
+        // de Open/Close, não aqui, pra não quebrar a leitura quando a flag tá off.
         if (user.UserType == UserType.Professional)
         {
             var professional = (await professionalRepository.FindAsync(p => p.UserId == actingUserId, ct)).FirstOrDefault();
@@ -70,6 +72,7 @@ public sealed class OpenOperationalJourneyHandler(
     IOperationalJourneyAccessResolver accessResolver,
     IOperationalJourneyRepository journeyRepository,
     IBarberRepository barberRepository,
+    IUserRepository userRepository,
     IUnitOfWork unitOfWork) : IOpenOperationalJourneyHandler
 {
     public async Task<OperationalJourneyDto> HandleAsync(OpenOperationalJourneyCommand command, CancellationToken ct = default)
@@ -81,6 +84,12 @@ public sealed class OpenOperationalJourneyHandler(
             ?? throw new OperationalJourneyForbiddenException();
         if (barber.OnboardingCompletedAt == null)
             throw new OnboardingNotCompletedException();
+
+        // Professional só pode chegar até aqui (controller aceita o role) se a
+        // barbearia tiver ligado a permissão explicitamente.
+        var actingUser = await userRepository.GetByIdAsync(command.ActingUserId, ct);
+        if (actingUser?.UserType == UserType.Professional && !barber.AllowProfessionalsToOpenOperation)
+            throw new OperationalJourneyForbiddenException();
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
         try

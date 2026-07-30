@@ -553,6 +553,7 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
             operationalStatus = professional.OperationalStatus.ToString(),
             barberProfileId = professional.BarberProfileId,
             shopName = professional.BarberProfile.ShopName,
+            canOpenOperation = professional.BarberProfile.AllowProfessionalsToOpenOperation,
         });
     }
 

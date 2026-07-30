@@ -50,14 +50,25 @@ export function useOperationalJourney() {
                 return;
             }
 
-            const [nextSummary, nextCashMovements] = await Promise.all([
-                operationalJourneyService.getSummary(),
-                operationalJourneyService.getCashMovements(),
-            ]);
+            // Marca a jornada como aberta assim que o GET current confirma isso —
+            // summary/cash-movements são só complemento (e são restritos a
+            // Barber/Receptionist no backend). Se o Professional não tem acesso a
+            // eles, isso não pode derrubar o status "aberta" que ele precisa ver
+            // pra poder atender.
             setJourney(current);
             setEndedJourney(null);
-            setSummary(nextSummary);
-            setCashMovements(nextCashMovements);
+
+            try {
+                const [nextSummary, nextCashMovements] = await Promise.all([
+                    operationalJourneyService.getSummary(),
+                    operationalJourneyService.getCashMovements(),
+                ]);
+                setSummary(nextSummary);
+                setCashMovements(nextCashMovements);
+            } catch {
+                setSummary(null);
+                setCashMovements([]);
+            }
         } catch (requestError) {
             setError(toOperationalJourneyApiError(requestError));
         } finally {

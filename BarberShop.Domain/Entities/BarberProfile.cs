@@ -38,6 +38,10 @@ public class BarberProfile : BaseEntity
     public DateTime? OnboardingCompletedAt { get; private set; }
     public bool IsSoloOperation { get; private set; }
 
+    // Se ligado, qualquer Professional vinculado pode abrir/fechar a jornada
+    // operacional do dia sozinho — sem isso, só Barber/Receptionist podem.
+    public bool AllowProfessionalsToOpenOperation { get; private set; }
+
     public User User { get; private set; } = null!;
     public ICollection<Service> Services { get; private set; } = [];
     public ICollection<Appointment> Appointments { get; private set; } = [];
@@ -137,6 +141,12 @@ public class BarberProfile : BaseEntity
     {
         IsSoloOperation = isSoloOperation;
         OnboardingCompletedAt = DateTime.UtcNow;
+        SetUpdated();
+    }
+
+    public void SetAllowProfessionalsToOpenOperation(bool allow)
+    {
+        AllowProfessionalsToOpenOperation = allow;
         SetUpdated();
     }
 }
