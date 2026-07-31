@@ -100,7 +100,23 @@ export function OnboardingWizardPage() {
     }
   };
 
+  const advanceBlockedMessage = (): string | null => {
+    switch (step) {
+      case 0: return 'Preencha nome da barbearia, seu nome e WhatsApp para continuar.';
+      case 2: return 'Cadastre pelo menos um serviço (nome, preço e duração) para continuar.';
+      case 3: return 'Selecione ao menos uma forma de pagamento para continuar.';
+      case 4: return teamMode === null
+        ? 'Escolha se você atende sozinho ou tem equipe.'
+        : 'Preencha o nome de cada profissional adicionado (ou remova as linhas vazias) para continuar.';
+      default: return null;
+    }
+  };
+
   const goNext = async () => {
+    if (!canAdvance()) {
+      toast.error(advanceBlockedMessage() ?? 'Preencha os campos obrigatórios para continuar.');
+      return;
+    }
     try {
       if (step === 0) {
         await saveProfileMutation.mutateAsync();
@@ -441,7 +457,7 @@ export function OnboardingWizardPage() {
             </button>
           ) : <span />}
           <GlassButton
-            disabled={!canAdvance() || isSaving}
+            disabled={isSaving}
             onClick={goNext}
             size="sm"
             style={{
