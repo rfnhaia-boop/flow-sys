@@ -319,7 +319,24 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "BarberShop API v1"));
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
+{
+    try
+    {
+        if (!await db.Database.CanConnectAsync(ct))
+            return Results.Json(new { status = "unhealthy", database = "unreachable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        var pendingMigrations = (await db.Database.GetPendingMigrationsAsync(ct)).ToArray();
+        if (pendingMigrations.Length > 0)
+            return Results.Json(new { status = "unhealthy", database = "pending_migrations", count = pendingMigrations.Length }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        return Results.Ok(new { status = "healthy", database = "ready" });
+    }
+    catch
+    {
+        return Results.Json(new { status = "unhealthy", database = "error" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 
 app.UseMiddleware<BarberShop.API.Middleware.ExceptionHandlingMiddleware>();
 app.Use(async (context, next) =>

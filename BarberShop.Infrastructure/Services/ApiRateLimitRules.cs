@@ -11,6 +11,10 @@ public static class ApiRateLimitRules
     {
         if (method.Equals("POST", StringComparison.OrdinalIgnoreCase))
         {
+            if (path.Equals("/api/auth/register/client", StringComparison.OrdinalIgnoreCase) ||
+                path.Equals("/api/auth/register/barber", StringComparison.OrdinalIgnoreCase))
+                return new RateLimitRule("registration", 5);
+
             if (path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
                 path.Equals("/api/auth/google", StringComparison.OrdinalIgnoreCase))
                 return new RateLimitRule("login", 10);

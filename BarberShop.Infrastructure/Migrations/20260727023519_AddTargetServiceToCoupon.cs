@@ -14,7 +14,7 @@ namespace BarberShop.Infrastructure.Migrations
             migrationBuilder.AddColumn<Guid>(
                 name: "TargetServiceId",
                 table: "Coupons",
-                type: "TEXT",
+                type: migrationBuilder.ActiveProvider == "Npgsql.EntityFrameworkCore.PostgreSQL" ? "uuid" : "TEXT",
                 nullable: true);
 
             migrationBuilder.CreateIndex(
@@ -29,17 +29,6 @@ namespace BarberShop.Infrastructure.Migrations
                 principalTable: "Services",
                 principalColumn: "Id");
 
-            // Mesma causa raiz do FixGuidColumnsForPostgres — essa coluna nasceu depois daquela
-            // correção, então herda de novo o "TEXT" do SQLite. Postgres não deixa mudar o tipo
-            // de uma coluna com FK ativa, então derruba a FK, converte, recria.
-            if (migrationBuilder.ActiveProvider == "Npgsql.EntityFrameworkCore.PostgreSQL")
-            {
-                migrationBuilder.Sql("ALTER TABLE \"Coupons\" DROP CONSTRAINT \"FK_Coupons_Services_TargetServiceId\";");
-                migrationBuilder.Sql("ALTER TABLE \"Coupons\" ALTER COLUMN \"TargetServiceId\" TYPE uuid USING (\"TargetServiceId\"::uuid);");
-                migrationBuilder.Sql(
-                    "ALTER TABLE \"Coupons\" ADD CONSTRAINT \"FK_Coupons_Services_TargetServiceId\" " +
-                    "FOREIGN KEY (\"TargetServiceId\") REFERENCES \"Services\" (\"Id\");");
-            }
         }
 
         /// <inheritdoc />

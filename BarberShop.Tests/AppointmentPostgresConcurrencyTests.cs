@@ -43,6 +43,8 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
             var cliente2ProfileId = await TestFixture.GetClientProfileIdAsync(seedDb, cliente2);
             var apt2 = await TestFixture.SeedAppointmentAsync(seedDb, cliente2ProfileId, barber.Id, svc.Id,
                 DateTime.UtcNow.AddMinutes(-5), 30, pro.Id, AppointmentStatus.Confirmed);
+            seedDb.OperationalJourneys.Add(OperationalJourney.Open(barber.Id, barber.UserId, 0m, null));
+            await seedDb.SaveChangesAsync();
 
             barberUserId = barber.UserId;
             apt1Id = apt1.Id;
@@ -80,7 +82,7 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
     }
 
     [Fact]
-    public async Task CenarioB_DoisWalkInsSimultaneos_ApenasUmOcupaOProfissional()
+    public async Task CenarioB_DoisWalkInsSimultaneos_AmbosEntramNaFilaSemOcuparOProfissional()
     {
         Guid barberUserId, proId, svcId;
         await using (var seedDb = fixture.NewContext())
@@ -112,13 +114,13 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
 
         var results = await Task.WhenAll(task1, task2);
 
-        Assert.Equal(1, results.Count(r => r.Success));
-        Assert.Equal(1, results.Count(r => !r.Success));
-        Assert.All(results.Where(r => !r.Success), r => Assert.IsType<InvalidOperationException>(r.Error));
+        Assert.Equal(2, results.Count(r => r.Success));
 
         await using var verifyDb = fixture.NewContext();
         var emAndamento = await verifyDb.Appointments.CountAsync(a => a.ProfessionalId == proId && a.Status == AppointmentStatus.InProgress);
-        Assert.Equal(1, emAndamento); // nunca dois — nem gravação parcial/duplicada
+        var confirmados = await verifyDb.Appointments.CountAsync(a => a.ProfessionalId == proId && a.Status == AppointmentStatus.Confirmed);
+        Assert.Equal(0, emAndamento);
+        Assert.Equal(2, confirmados);
     }
 
     [Fact]
@@ -141,6 +143,8 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
             var clienteFolgaProfileId = await TestFixture.GetClientProfileIdAsync(seedDb, clienteFolga);
             var aptFolga = await TestFixture.SeedAppointmentAsync(seedDb, clienteFolgaProfileId, barber.Id, svc.Id,
                 DateTime.UtcNow.AddMinutes(-2), 30, pro.Id, AppointmentStatus.Confirmed);
+            seedDb.OperationalJourneys.Add(OperationalJourney.Open(barber.Id, barber.UserId, 0m, null));
+            await seedDb.SaveChangesAsync();
 
             barberUserId = barber.UserId;
             proId = pro.Id;
@@ -166,10 +170,11 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
 
         var results = await Task.WhenAll(taskStart, taskWalkIn);
 
-        // As duas tentativas de ocupação imediata devem falhar — o profissional já está InProgress
-        // (atrasado) antes mesmo da corrida começar, então nenhuma das duas pode vencer.
-        Assert.All(results, r => Assert.False(r.Success));
-        Assert.All(results, r => Assert.IsType<InvalidOperationException>(r.Error));
+        // Iniciar falha porque o profissional já está ocupado. O walk-in apenas entra na fila
+        // (Confirmed + check-in), portanto não tenta ocupar o profissional imediatamente.
+        Assert.False(results[0].Success);
+        Assert.IsType<InvalidOperationException>(results[0].Error);
+        Assert.True(results[1].Success);
 
         await using var verifyDb = fixture.NewContext();
         var emAndamento = await verifyDb.Appointments.CountAsync(a => a.ProfessionalId == proId && a.Status == AppointmentStatus.InProgress);
@@ -181,8 +186,8 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
     [Fact]
     public async Task CenarioD_OperacoesConcorrentesEmBarbeariasDiferentes_IsolamentoNaoVazaSobCarga()
     {
-        Guid barberAUserId, proAId, svcAId;
-        Guid barberBUserId, proBId, svcBId;
+        Guid barberAUserId, proAId, aptAId;
+        Guid barberBUserId, proBId, aptBId;
         await using (var seedDb = fixture.NewContext())
         {
             var (barberA, svcA) = await TestFixture.SeedShopAsync(seedDb);
@@ -191,16 +196,28 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
             var clienteOcupandoAProfileId = await TestFixture.GetClientProfileIdAsync(seedDb, clienteOcupandoA);
             await TestFixture.SeedAppointmentAsync(seedDb, clienteOcupandoAProfileId, barberA.Id, svcA.Id,
                 DateTime.UtcNow.AddHours(-2), 30, proA.Id, AppointmentStatus.InProgress);
+            var clienteTentandoA = await TestFixture.CreateClientUserAsync(seedDb, "Cliente Tentando Barbearia A");
+            var clienteTentandoAProfileId = await TestFixture.GetClientProfileIdAsync(seedDb, clienteTentandoA);
+            var aptA = await TestFixture.SeedAppointmentAsync(seedDb, clienteTentandoAProfileId, barberA.Id, svcA.Id,
+                DateTime.UtcNow, 30, proA.Id, AppointmentStatus.Confirmed);
 
             var (barberB, svcB) = await TestFixture.SeedShopAsync(seedDb);
             var proB = await TestFixture.AddProfessionalAsync(seedDb, barberB.Id, $"Pro-D-B-{Guid.NewGuid():N}");
+            var clienteB = await TestFixture.CreateClientUserAsync(seedDb, "Cliente Barbearia B");
+            var clienteBProfileId = await TestFixture.GetClientProfileIdAsync(seedDb, clienteB);
+            var aptB = await TestFixture.SeedAppointmentAsync(seedDb, clienteBProfileId, barberB.Id, svcB.Id,
+                DateTime.UtcNow, 30, proB.Id, AppointmentStatus.Confirmed);
+            seedDb.OperationalJourneys.AddRange(
+                OperationalJourney.Open(barberA.Id, barberA.UserId, 0m, null),
+                OperationalJourney.Open(barberB.Id, barberB.UserId, 0m, null));
+            await seedDb.SaveChangesAsync();
 
             barberAUserId = barberA.UserId;
             proAId = proA.Id;
-            svcAId = svcA.Id;
+            aptAId = aptA.Id;
             barberBUserId = barberB.UserId;
             proBId = proB.Id;
-            svcBId = svcB.Id;
+            aptBId = aptB.Id;
         }
 
         var barrier = new Barrier(2);
@@ -208,19 +225,15 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
         {
             await using var db = fixture.NewContext();
             var service = TestFixture.BuildService(db);
-            // Barbearia A: profissional já ocupado (InProgress atrasado) — deve ser bloqueado.
-            await service.CreateWalkInAsync(barberAUserId,
-                new CreateWalkInAppointmentDto("Walk-in Barbearia A Sob Carga", "11900000004", svcAId, null, proAId),
-                CancellationToken.None);
+            // Barbearia A: profissional já ocupado (InProgress atrasado) — início bloqueado.
+            await service.StartAsync(aptAId, barberAUserId, CancellationToken.None);
         }));
         var taskB = Task.Run(() => RunAsync(barrier, async () =>
         {
             await using var db = fixture.NewContext();
             var service = TestFixture.BuildService(db);
             // Barbearia B: profissional livre, tenant diferente — não pode ser afetado pela A.
-            await service.CreateWalkInAsync(barberBUserId,
-                new CreateWalkInAppointmentDto("Walk-in Barbearia B Sob Carga", "11900000005", svcBId, null, proBId),
-                CancellationToken.None);
+            await service.StartAsync(aptBId, barberBUserId, CancellationToken.None);
         }));
 
         var results = await Task.WhenAll(taskA, taskB);
@@ -232,6 +245,6 @@ public class AppointmentPostgresConcurrencyTests(PostgresConcurrencyFixture fixt
         var emAndamentoA = await verifyDb.Appointments.CountAsync(a => a.ProfessionalId == proAId && a.Status == AppointmentStatus.InProgress);
         var emAndamentoB = await verifyDb.Appointments.CountAsync(a => a.ProfessionalId == proBId && a.Status == AppointmentStatus.InProgress);
         Assert.Equal(1, emAndamentoA); // só o atendimento original — walk-in não entrou
-        Assert.Equal(1, emAndamentoB); // o walk-in da B entrou normalmente
+        Assert.Equal(1, emAndamentoB); // o atendimento da B iniciou normalmente
     }
 }

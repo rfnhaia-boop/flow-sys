@@ -410,8 +410,8 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
         if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.Password))
             return BadRequest("E-mail e senha são obrigatórios.");
 
-        if (input.Password.Length < 6)
-            return BadRequest("A senha precisa ter pelo menos 6 caracteres.");
+        if (input.Password.Length < 12)
+            return BadRequest("A senha precisa ter pelo menos 12 caracteres.");
 
         if (await userRepo.EmailExistsAsync(input.Email, ct))
             return BadRequest("Esse e-mail já está em uso.");
@@ -438,8 +438,8 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
 
         if (professional.User == null) return BadRequest("Esse profissional ainda não tem acesso criado.");
 
-        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 6)
-            return BadRequest("A senha precisa ter pelo menos 6 caracteres.");
+        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 12)
+            return BadRequest("A senha precisa ter pelo menos 12 caracteres.");
 
         professional.User.SetPasswordHash(authService.HashPassword(input.Password));
         await db.SaveChangesAsync(ct);

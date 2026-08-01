@@ -334,11 +334,18 @@ public class BarbersController(IBarberRepository barberRepo, IFileStorageService
 
     [HttpPost("onboarding/complete")]
     [Authorize(Roles = "Barber")]
-    public async Task<ActionResult<OnboardingStatusDto>> CompleteOnboarding([FromBody] CompleteOnboardingDto dto, CancellationToken ct)
+    public async Task<ActionResult<OnboardingStatusDto>> CompleteOnboarding(
+        [FromBody] CompleteOnboardingDto dto, [FromServices] AppDbContext db, CancellationToken ct)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var barber = await barberRepo.GetByUserIdAsync(userId, ct);
         if (barber == null) return NotFound();
+
+        var hasActiveProfessional = await db.Professionals
+            .AnyAsync(professional => professional.BarberProfileId == barber.Id && professional.IsActive, ct);
+        var readinessErrors = OperationalReadinessValidator.Validate(barber, dto.IsSoloOperation, hasActiveProfessional);
+        if (readinessErrors.Count > 0)
+            return BadRequest(new { message = "A configuração da barbearia está incompleta.", errors = readinessErrors });
 
         barber.CompleteOnboarding(dto.IsSoloOperation);
         barberRepo.Update(barber);

@@ -249,6 +249,8 @@ public class AppointmentGuardTests
 
         var (barber, svc) = await TestFixture.SeedShopAsync(db);
         var pro = await TestFixture.AddProfessionalAsync(db, barber.Id, "Hugo");
+        db.OperationalJourneys.Add(OperationalJourney.Open(barber.Id, barber.UserId, 0m, null));
+        await db.SaveChangesAsync();
 
         var cliente1UserId = await TestFixture.CreateClientUserAsync(db, "Cliente Um");
         var cliente1ProfileId = await TestFixture.GetClientProfileIdAsync(db, cliente1UserId);

@@ -757,34 +757,53 @@ public class AppointmentService(
         if (appointment.BarberProfileId != barber.Id)
             throw new UnauthorizedAccessException("Sem permissão.");
 
-        var product = await productRepo.GetByIdAsync(productId, ct)
-            ?? throw new KeyNotFoundException("Produto não encontrado.");
-
-        if (product.Stock <= 0)
-            throw new InvalidOperationException("Produto sem estoque.");
-
-        var existing = (await upsellItemRepo.FindAsync(
-            i => i.AppointmentId == appointmentId && i.ProductId == productId && i.IsPdvSale, ct)).FirstOrDefault();
-
-        if (existing != null)
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {
-            existing.IncrementQuantity(product.Price);
-            upsellItemRepo.Update(existing);
-        }
-        else
-        {
-            var item = AppointmentUpsellItem.FromProductSale(appointmentId, product);
-            await upsellItemRepo.AddAsync(item, ct);
-        }
+            try
+            {
+                var product = await productRepo.GetByIdAsync(productId, ct)
+                    ?? throw new KeyNotFoundException("Produto não encontrado.");
 
-        product.ReduceStock(1);
-        productRepo.Update(product);
-        await upsellItemRepo.SaveChangesAsync(ct);
+                if (!product.IsActive || product.BarberProfileId != barber.Id)
+                    throw new UnauthorizedAccessException("Produto não pertence a esta barbearia.");
+                if (product.Stock <= 0)
+                    throw new InvalidOperationException("Produto sem estoque.");
 
-        var allItems = await upsellItemRepo.FindAsync(i => i.AppointmentId == appointmentId, ct);
-        appointment.SetUpsellsTotal(allItems.Sum(i => i.FinalPrice));
-        appointmentRepo.Update(appointment);
-        await appointmentRepo.SaveChangesAsync(ct);
+                var existing = (await upsellItemRepo.FindAsync(
+                    i => i.AppointmentId == appointmentId && i.ProductId == productId && i.IsPdvSale, ct)).FirstOrDefault();
+
+                if (existing != null)
+                {
+                    existing.IncrementQuantity(product.Price);
+                    upsellItemRepo.Update(existing);
+                }
+                else
+                {
+                    var item = AppointmentUpsellItem.FromProductSale(appointmentId, product);
+                    await upsellItemRepo.AddAsync(item, ct);
+                }
+
+                product.ReduceStock(1);
+                productRepo.Update(product);
+                await upsellItemRepo.SaveChangesAsync(ct);
+
+                var allItems = await upsellItemRepo.FindAsync(i => i.AppointmentId == appointmentId, ct);
+                appointment.SetUpsellsTotal(allItems.Sum(i => i.FinalPrice));
+                appointmentRepo.Update(appointment);
+                await appointmentRepo.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (Exception exception) when (unitOfWork.IsConcurrencyConflict(exception))
+            {
+                await transaction.RollbackAsync(ct);
+                throw new InvalidOperationException("O estoque foi alterado por outra venda. Atualize e tente novamente.", exception);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
 
         var dayAppts = await appointmentRepo.GetByBarberAsync(barber.Id, BrtDate.ToBrtCalendarDate(appointment.ScheduledAt), ct);
         var found = dayAppts.FirstOrDefault(a => a.Id == appointmentId);

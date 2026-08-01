@@ -24,6 +24,8 @@ public class PostgresProductionSmokeTests(PostgresConcurrencyFixture fixture)
         var (barber, svc) = await TestFixture.SeedShopAsync(db);
         var pro = await TestFixture.AddProfessionalAsync(db, barber.Id, $"Smoke-Pro-{Guid.NewGuid():N}");
         await TestFixture.SeedAvailabilityDayAsync(db, barber.Id, pro.Id, TestFixture.TestDayOfWeek, [(TimeSpan.FromHours(8), TimeSpan.FromHours(18))]);
+        db.OperationalJourneys.Add(OperationalJourney.Open(barber.Id, barber.UserId, 0m, null));
+        await db.SaveChangesAsync();
 
         // 4. cliente
         var clienteUserId = await TestFixture.CreateClientUserAsync(db, "Cliente Smoke");
@@ -50,16 +52,21 @@ public class PostgresProductionSmokeTests(PostgresConcurrencyFixture fixture)
         // 9. bloqueio de segundo InProgress pro mesmo profissional (prova rápida — cobertura
         // exaustiva do cenário já está em AppointmentGuardTests/AppointmentPostgresConcurrencyTests).
         var segundoClienteUserId = await TestFixture.CreateClientUserAsync(db, "Cliente Smoke Bloqueado");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateWalkInAsync(
-            barber.UserId, new CreateWalkInAppointmentDto("Walk-in Bloqueado", "11900009999", svc.Id, null, pro.Id),
-            CancellationToken.None));
+        var queued = await service.CreateWalkInAsync(
+            barber.UserId, new CreateWalkInAppointmentDto("Walk-in em fila", "11900009999", svc.Id, null, pro.Id),
+            CancellationToken.None);
+        Assert.Equal("Confirmed", queued.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.StartAsync(queued.Id, barber.UserId, CancellationToken.None));
 
         // 10. walk-in (profissional livre, diferente do ocupado)
         var proLivre = await TestFixture.AddProfessionalAsync(db, barber.Id, $"Smoke-Pro-Livre-{Guid.NewGuid():N}");
         var walkIn = await service.CreateWalkInAsync(barber.UserId,
             new CreateWalkInAppointmentDto("Cliente Walk-in Smoke", "11900001111", svc.Id, null, proLivre.Id),
             CancellationToken.None);
-        Assert.Equal("InProgress", walkIn.Status);
+        Assert.Equal("Confirmed", walkIn.Status);
+        var startedWalkIn = await service.StartAsync(walkIn.Id, barber.UserId, CancellationToken.None);
+        Assert.Equal("InProgress", startedWalkIn.Status);
 
         // 11. finalização
         var completed = await service.CompleteAsync(appointment.Id, barber.UserId, CancellationToken.None);

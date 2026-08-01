@@ -1,4 +1,5 @@
 using BarberShop.Application.DTOs;
+using BarberShop.Domain.Entities;
 using BarberShop.Domain.Enums;
 
 namespace BarberShop.Application.OperationalJourneys;
@@ -30,6 +31,47 @@ public sealed class OperationalJourneyForbiddenException : UnauthorizedAccessExc
 public sealed class OnboardingNotCompletedException : InvalidOperationException
 {
     public OnboardingNotCompletedException() : base("Conclua a configuração inicial da barbearia antes de abrir a operação.") { }
+}
+
+public sealed class OperationalReadinessException(IReadOnlyList<string> errors) : InvalidOperationException(
+    "A configuração da barbearia está incompleta: " + string.Join(" ", errors))
+{
+    public IReadOnlyList<string> Errors { get; } = errors;
+}
+
+public static class OperationalReadinessValidator
+{
+    public static IReadOnlyList<string> Validate(BarberProfile barber, bool isSoloOperation, bool hasActiveProfessional)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(barber.ShopName) || string.IsNullOrWhiteSpace(barber.BarberName) ||
+            string.IsNullOrWhiteSpace(barber.WhatsApp))
+            errors.Add("Preencha os dados obrigatórios da empresa.");
+
+        if (!barber.Services.Any(service => service.IsActive && service.Price > 0 && service.DurationMinutes > 0))
+            errors.Add("Cadastre ao menos um serviço ativo com preço e duração válidos.");
+
+        var validWorkingDay = barber.Availabilities
+            .Where(availability => availability.ProfessionalId == null && availability.IsWorking && availability.SlotIntervalMinutes > 0)
+            .Any(availability =>
+            {
+                var periods = availability.Periods.OrderBy(period => period.StartTime).ToList();
+                return periods.Count > 0 &&
+                    periods.All(period => period.StartTime < period.EndTime) &&
+                    periods.Zip(periods.Skip(1), (current, next) => current.EndTime <= next.StartTime).All(valid => valid);
+            });
+        if (!validWorkingDay)
+            errors.Add("Configure ao menos um dia de funcionamento com horários válidos e sem sobreposição.");
+
+        if (!barber.AcceptsPix && !barber.AcceptsCard && !barber.AcceptsCash)
+            errors.Add("Selecione ao menos uma forma de pagamento.");
+
+        if (!isSoloOperation && !hasActiveProfessional)
+            errors.Add("Cadastre ao menos um profissional ativo para operar no modo equipe.");
+
+        return errors;
+    }
 }
 
 public sealed class OperationalJourneyNotFoundException : KeyNotFoundException

@@ -73,6 +73,7 @@ public sealed class OpenOperationalJourneyHandler(
     IOperationalJourneyRepository journeyRepository,
     IBarberRepository barberRepository,
     IUserRepository userRepository,
+    IRepository<Professional> professionalRepository,
     IUnitOfWork unitOfWork) : IOpenOperationalJourneyHandler
 {
     public async Task<OperationalJourneyDto> HandleAsync(OpenOperationalJourneyCommand command, CancellationToken ct = default)
@@ -80,10 +81,16 @@ public sealed class OpenOperationalJourneyHandler(
         OpenOperationalJourneyValidator.Validate(command);
         var barberProfileId = await accessResolver.ResolveBarberProfileIdAsync(command.ActingUserId, ct);
 
-        var barber = await barberRepository.GetByIdAsync(barberProfileId, ct)
+        var barber = await barberRepository.GetWithDetailsAsync(barberProfileId, ct)
             ?? throw new OperationalJourneyForbiddenException();
         if (barber.OnboardingCompletedAt == null)
             throw new OnboardingNotCompletedException();
+
+        var hasActiveProfessional = (await professionalRepository.FindAsync(
+            professional => professional.BarberProfileId == barberProfileId && professional.IsActive, ct)).Any();
+        var readinessErrors = OperationalReadinessValidator.Validate(barber, barber.IsSoloOperation, hasActiveProfessional);
+        if (readinessErrors.Count > 0)
+            throw new OperationalReadinessException(readinessErrors);
 
         // Professional só pode chegar até aqui (controller aceita o role) se a
         // barbearia tiver ligado a permissão explicitamente.

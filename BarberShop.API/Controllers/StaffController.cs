@@ -99,8 +99,8 @@ public class StaffController(
         if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.Password))
             return BadRequest("Nome, e-mail e senha são obrigatórios.");
 
-        if (input.Password.Length < 6)
-            return BadRequest("A senha precisa ter pelo menos 6 caracteres.");
+        if (input.Password.Length < 12)
+            return BadRequest("A senha precisa ter pelo menos 12 caracteres.");
 
         if (await userRepo.EmailExistsAsync(input.Email, ct))
             return BadRequest("Esse e-mail já está em uso.");
@@ -126,8 +126,8 @@ public class StaffController(
         var membership = await db.Set<BarberStaffMembership>().FirstOrDefaultAsync(m => m.Id == membershipId && m.BarberProfileId == barber.Id, ct);
         if (membership == null) return NotFound();
 
-        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 6)
-            return BadRequest("A senha precisa ter pelo menos 6 caracteres.");
+        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 12)
+            return BadRequest("A senha precisa ter pelo menos 12 caracteres.");
 
         var user = await userRepo.GetByIdAsync(membership.UserId, ct);
         if (user == null) return NotFound();

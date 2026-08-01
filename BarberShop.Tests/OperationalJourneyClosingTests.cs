@@ -12,12 +12,15 @@ public class OperationalJourneyClosingTests
         var access = new OperationalJourneyAccessResolver(
             new UserRepository(db),
             new BarberRepository(db),
-            new BaseRepository<BarberStaffMembership>(db));
+            new BaseRepository<BarberStaffMembership>(db),
+            new BaseRepository<Professional>(db));
         var journeys = new OperationalJourneyRepository(db);
+        var barbers = new BarberRepository(db);
+        var users = new UserRepository(db);
 
         return (
-            new OpenOperationalJourneyHandler(access, journeys, new UnitOfWork(db)),
-            new CloseOperationalJourneyHandler(access, journeys, new UnitOfWork(db)),
+            new OpenOperationalJourneyHandler(access, journeys, barbers, users, new BaseRepository<Professional>(db), new UnitOfWork(db)),
+            new CloseOperationalJourneyHandler(access, journeys, barbers, users, new UnitOfWork(db)),
             new OperationalCashMovementHandler(access, journeys, new BaseRepository<OperationalCashMovement>(db), new UnitOfWork(db)));
     }
 

@@ -50,6 +50,7 @@ public static class TestFixture
         new BaseRepository<ScheduleBlock>(db),
         new BaseRepository<BarberStaffMembership>(db),
         new BaseRepository<AppointmentEvent>(db),
+        new OperationalJourneyRepository(db),
         new UnitOfWork(db),
         NullLogger<AppointmentService>.Instance);
 
@@ -62,6 +63,7 @@ public static class TestFixture
         await db.SaveChangesAsync();
 
         var barber = BarberProfile.Create(barberUser.Id, "Barbearia Teste", "Dono", "11999999999");
+        barber.CompleteOnboarding(isSoloOperation: true);
         db.BarberProfiles.Add(barber);
 
         var service = Service.Create(barber.Id, "Corte", 50m, serviceDurationMinutes);
