@@ -1,5 +1,6 @@
 using BarberShop.Application.DTOs;
 using BarberShop.Application.Interfaces;
+using BarberShop.Application.OperationalJourneys;
 using BarberShop.Domain.Entities;
 using BarberShop.Domain.Interfaces;
 using BarberShop.Infrastructure.Data;
