@@ -23,14 +23,15 @@ interface Props {
   professionals?: { id: string; name: string; photoUrl?: string }[];
   onClose: () => void;
   onCreated: (appointment: Appointment, whenMode: WhenMode) => void;
+  initialMode?: WhenMode;
 }
 
-export function WalkInModal({ context, barberProfileId, professionals, onClose, onCreated }: Props) {
+export function WalkInModal({ context, barberProfileId, professionals, onClose, onCreated, initialMode }: Props) {
   const [serviceId, setServiceId] = useState('');
   const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
-  const [whenMode, setWhenMode] = useState<WhenMode>('now');
+  const [whenMode, setWhenMode] = useState<WhenMode>(initialMode ?? 'now');
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
 

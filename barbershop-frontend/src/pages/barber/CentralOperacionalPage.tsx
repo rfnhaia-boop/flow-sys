@@ -7,6 +7,10 @@ import { useNavigate } from 'react-router-dom';
 import { appointmentsApi, staffApi } from '@/api/services';
 import { getErrorMessage } from '@/api/client';
 import { WalkInModal } from '@/components/appointments/WalkInModal';
+import { AdaptiveQueuePanel } from '@/components/controle/adaptive/panels/AdaptiveQueuePanel';
+import { VendaRapidaModal } from '@/components/controle/quickactions/VendaRapidaModal';
+import { BloquearHorarioModal } from '@/components/controle/quickactions/BloquearHorarioModal';
+import { PausaProfissionalModal } from '@/components/controle/quickactions/PausaProfissionalModal';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Appointment } from '@/types';
@@ -48,6 +52,11 @@ export function CentralOperacionalPage() {
     const [showEndModal, setShowEndModal] = useState(false);
     const [cashMovementType, setCashMovementType] = useState<OperationalCashMovementType | null>(null);
     const [walkInOpen, setWalkInOpen] = useState(false);
+    const [walkInInitialMode, setWalkInInitialMode] = useState<'now' | 'schedule'>('now');
+    const [queuePanelOpen, setQueuePanelOpen] = useState(false);
+    const [vendaOpen, setVendaOpen] = useState(false);
+    const [bloquearOpen, setBloquearOpen] = useState(false);
+    const [pausaOpen, setPausaOpen] = useState(false);
     const [pendingAppointmentId, setPendingAppointmentId] = useState<string | null>(null);
     const today = format(new Date(), 'yyyy-MM-dd');
     const context = useQuery({ queryKey: ['staff-context'], queryFn: staffApi.getContext });
@@ -59,22 +68,24 @@ export function CentralOperacionalPage() {
     const handleQuickAction = (actionId: string) => {
         switch (actionId) {
             case 'agendar':
-                navigate('/agenda');
+                setWalkInInitialMode('schedule');
+                setWalkInOpen(true);
                 break;
             case 'fila':
+                setWalkInInitialMode('now');
                 setWalkInOpen(true);
                 break;
             case 'iniciar':
-                navigate('/recepcao');
+                setQueuePanelOpen(true);
                 break;
             case 'venda':
-                navigate('/agenda');
+                setVendaOpen(true);
                 break;
             case 'bloquear':
-                navigate('/configuracoes');
+                setBloquearOpen(true);
                 break;
             case 'pausa':
-                navigate('/profissionais');
+                setPausaOpen(true);
                 break;
         }
     };
@@ -222,11 +233,47 @@ export function CentralOperacionalPage() {
                     context="Reception"
                     barberProfileId={context.data.barberProfileId}
                     professionals={context.data.professionals}
+                    initialMode={walkInInitialMode}
                     onClose={() => setWalkInOpen(false)}
                     onCreated={() => {
                         setWalkInOpen(false);
                         refreshOperationalData();
                     }}
+                />
+            )}
+
+            <AdaptiveQueuePanel
+                isOpen={queuePanelOpen}
+                onClose={() => setQueuePanelOpen(false)}
+                queue={queue}
+                pendingId={pendingAppointmentId}
+                onCall={(id) => handleAppointmentAction(id, 'call')}
+                onStart={(id) => handleAppointmentAction(id, 'start')}
+                onNoShow={(id) => handleAppointmentAction(id, 'noShow')}
+            />
+
+            {vendaOpen && context.data && (
+                <VendaRapidaModal
+                    barberProfileId={context.data.barberProfileId}
+                    operations={operations}
+                    onClose={() => setVendaOpen(false)}
+                    onSold={() => { setVendaOpen(false); refreshOperationalData(); }}
+                />
+            )}
+
+            {bloquearOpen && context.data && (
+                <BloquearHorarioModal
+                    professionals={context.data.professionals}
+                    onClose={() => setBloquearOpen(false)}
+                    onBlocked={() => { setBloquearOpen(false); refreshOperationalData(); }}
+                />
+            )}
+
+            {pausaOpen && context.data && (
+                <PausaProfissionalModal
+                    professionals={context.data.professionals}
+                    onClose={() => setPausaOpen(false)}
+                    onChanged={() => refreshOperationalData()}
                 />
             )}
         </>

@@ -654,6 +654,28 @@ public class ProfessionalsController(IBarberRepository barberRepo, IFileStorageS
         return Ok(new { operationalStatus = professional.OperationalStatus.ToString() });
     }
 
+    // Dono pausando/reativando um profissional específico agindo por ele (ex: "Pausa Profissional"
+    // nas Ações Rápidas da Central Operacional) — mesma validação que já muda status, só que o
+    // dono escolhe QUEM em vez de mexer no próprio.
+    [HttpPut("{id:guid}/operational-status")]
+    [Authorize(Roles = "Barber")]
+    public async Task<IActionResult> SetProfessionalOperationalStatus(Guid id, [FromBody] SetOperationalStatusInput input, [FromServices] AppDbContext db, CancellationToken ct)
+    {
+        if (!Enum.TryParse<ProfessionalOperationalStatus>(input.Status, ignoreCase: true, out var status))
+            return BadRequest("Status operacional inválido.");
+
+        var barber = await barberRepo.GetByUserIdAsync(UserId, ct);
+        if (barber == null) return NotFound();
+
+        var professional = await db.Set<Professional>().FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (professional == null || professional.BarberProfileId != barber.Id) return NotFound();
+
+        professional.SetOperationalStatus(status);
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { operationalStatus = professional.OperationalStatus.ToString() });
+    }
+
     [HttpPut("me/goal")]
     [Authorize(Roles = "Professional")]
     public async Task<IActionResult> SetMyGoal([FromBody] SetGoalInput input, [FromServices] AppDbContext db, CancellationToken ct)
