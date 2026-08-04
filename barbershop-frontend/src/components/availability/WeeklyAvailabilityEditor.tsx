@@ -72,7 +72,7 @@ interface WeeklyAvailabilityEditorProps {
   days: AvailabilityDay[] | undefined;
   isLoading?: boolean;
   saving?: boolean;
-  onSave: (days: SetAvailabilityDay[]) => void;
+  onSave?: (days: SetAvailabilityDay[]) => void;
   onRestoreAll?: () => void;
   restoringAll?: boolean;
   hideSaveButton?: boolean;
@@ -245,7 +245,7 @@ export function WeeklyAvailabilityEditor({ mode, days, isLoading, saving, onSave
   const handleSave = () => {
     const error = validate(schedule);
     if (error) { toast.error(error); return; }
-    onSave(toSetDto(schedule, mode));
+    onSave?.(toSetDto(schedule, mode));
   };
 
   if (isLoading) return (
