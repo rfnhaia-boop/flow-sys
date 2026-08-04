@@ -14,8 +14,18 @@ namespace BarberShop.Tests;
 // tradução das consultas LINQ pro banco, não uma reimplementação em memória à parte.
 public static class TestFixture
 {
-    // Segunda-feira fixa, só pra ter um DayOfWeek previsível pra configurar a Availability de teste.
-    public static readonly DateTime TestDate = new(2026, 8, 3, 0, 0, 0, DateTimeKind.Utc);
+    // Sempre a próxima segunda-feira, pelo menos 14 dias à frente de "agora" — DayOfWeek
+    // previsível pra configurar a Availability de teste, mas nunca uma data fixa do calendário
+    // (uma data absoluta no passado quebra silenciosamente todo teste que depende de "isso é
+    // futuro" assim que o relógio real ultrapassa ela — foi exatamente o que aconteceu aqui).
+    public static readonly DateTime TestDate = NextMondayAtLeast(DateTime.UtcNow.Date, 14);
+
+    private static DateTime NextMondayAtLeast(DateTime fromDate, int minDaysAhead)
+    {
+        var candidate = fromDate.AddDays(minDaysAhead);
+        var daysUntilMonday = ((int)DayOfWeek.Monday - (int)candidate.DayOfWeek + 7) % 7;
+        return DateTime.SpecifyKind(candidate.AddDays(daysUntilMonday), DateTimeKind.Utc);
+    }
     public static DayOfWeekEnum TestDayOfWeek => (DayOfWeekEnum)TestDate.DayOfWeek;
 
     public static (AppDbContext Db, SqliteConnection Connection) CreateDb()
