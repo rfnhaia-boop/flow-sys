@@ -94,7 +94,7 @@ export const servicesApi = {
 
 // Appointments
 export const appointmentsApi = {
-  create: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; userCouponId?: string }) =>
+  create: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; userCouponId?: string; loyaltySubscriptionId?: string }) =>
     api.post<Appointment>('/appointments', data).then(r => r.data),
   getMine: () => api.get<Appointment[]>('/appointments/my').then(r => r.data),
   getBarber: (date?: string) =>
@@ -213,6 +213,70 @@ export interface CouponItem {
   targetServiceName?: string;
   isActive: boolean;
   totalLimit?: number;
+}
+
+// Programa de Fidelidade — planos de mensalidade com N cortes/mês (ou ilimitado), separado do Fidelix.
+export const loyaltyApi = {
+  getPublicPlans: (barberProfileId: string) => api.get<LoyaltyPlan[]>(`/loyaltyplans/barber/${barberProfileId}`).then(r => r.data),
+  getMyPlans: () => api.get<LoyaltyPlan[]>('/loyaltyplans/my').then(r => r.data),
+  createPlan: (data: UpsertLoyaltyPlanInput) => api.post<LoyaltyPlan>('/loyaltyplans', data).then(r => r.data),
+  updatePlan: (id: string, data: UpsertLoyaltyPlanInput) => api.put<LoyaltyPlan>(`/loyaltyplans/${id}`, data).then(r => r.data),
+  subscribe: (planId: string) => api.post<{ id: string; status: string }>(`/loyaltyplans/${planId}/subscribe`).then(r => r.data),
+  getMySubscriptions: () => api.get<LoyaltySubscription[]>('/loyaltyplans/subscriptions/my').then(r => r.data),
+  getBarberSubscriptions: () => api.get<LoyaltySubscription[]>('/loyaltyplans/subscriptions/barber').then(r => r.data),
+  confirmPayment: (id: string) => api.put<{ id: string; status: string }>(`/loyaltyplans/subscriptions/${id}/confirm-payment`).then(r => r.data),
+  cancelSubscription: (id: string) => api.put<{ id: string; status: string }>(`/loyaltyplans/subscriptions/${id}/cancel`).then(r => r.data),
+  createRecurringBookings: (subscriptionId: string, data: { serviceId: string; professionalId?: string; scheduledAts: string[] }) =>
+    api.post<RecurringBookingItemResult[]>(`/loyaltyplans/subscriptions/${subscriptionId}/recurring-bookings`, data).then(r => r.data),
+};
+
+export interface RecurringBookingItemResult {
+  scheduledAt: string;
+  success: boolean;
+  appointmentId?: string;
+  error?: string;
+}
+
+export interface LoyaltyPlan {
+  id: string;
+  barberProfileId: string;
+  name: string;
+  description?: string | null;
+  monthlyPrice: number;
+  cutsPerMonth: number | null;
+  isActive: boolean;
+  eligibleServiceIds: string[];
+  eligibleServiceNames: string[];
+}
+
+export interface UpsertLoyaltyPlanInput {
+  name: string;
+  description?: string | null;
+  monthlyPrice: number;
+  cutsPerMonth: number | null;
+  isActive: boolean;
+  eligibleServiceIds: string[];
+}
+
+export type LoyaltySubscriptionStatus = 'PendingPayment' | 'Active' | 'Cancelled' | 'Expired';
+
+export interface LoyaltySubscription {
+  id: string;
+  loyaltyPlanId: string;
+  loyaltyPlanName: string;
+  monthlyPrice: number;
+  cutsPerMonth: number | null;
+  clientProfileId: string;
+  clientName: string;
+  barberProfileId: string;
+  status: LoyaltySubscriptionStatus;
+  startedAt: string | null;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cutsUsedThisPeriod: number;
+  cutsRemainingThisPeriod: number | null;
+  eligibleServiceIds: string[];
+  eligibleServiceNames: string[];
 }
 
 export interface UserCouponItem {

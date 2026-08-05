@@ -32,8 +32,23 @@ public partial class AddMissingBooleanColumns : Migration
         migrationBuilder.AddColumn<bool>(name: "StoreEnabled", table: "BarberProfiles", nullable: false, defaultValue: false);
         migrationBuilder.AddColumn<decimal>(name: "CommissionPercent", table: "BarberProfiles", nullable: false, defaultValue: 10m);
         migrationBuilder.AddColumn<string>(name: "PixKey", table: "BarberProfiles", nullable: true);
-        migrationBuilder.AddColumn<bool>(name: "IsPaid", table: "Appointments", nullable: false, defaultValue: false);
-        migrationBuilder.AddColumn<DateTime>(name: "PaidAt", table: "Appointments", nullable: true);
+
+        // Appointments.IsPaid/PaidAt: só no Postgres. No SQLite elas já existem nesse ponto —
+        // a migration seguinte na cadeia original (AddBookingUpsellAndCoupon) faz um
+        // AddForeignKey em "Appointments", e SQLite não suporta adicionar FK numa tabela
+        // existente: o gerador de SQL do EF faz o rebuild-de-tabela clássico (cria
+        // "ef_temp_Appointments", copia os dados, dropa a antiga, renomeia), e esse rebuild usa
+        // o modelo ATUAL do EF como forma da tabela nova — que já inclui IsPaid/PaidAt como
+        // propriedades reais de Appointment, mesmo sem nenhuma migration "oficial" as tendo
+        // criado ainda. Resultado: no SQLite essas colunas já nascem de graça bem antes de
+        // chegar aqui; tentar recriá-las dá "duplicate column name". Confirmado rodando
+        // `dotnet ef migrations script` e inspecionando o CREATE TABLE "ef_temp_Appointments"
+        // gerado por AddBookingUpsellAndCoupon.
+        if (migrationBuilder.ActiveProvider == "Npgsql.EntityFrameworkCore.PostgreSQL")
+        {
+            migrationBuilder.AddColumn<bool>(name: "IsPaid", table: "Appointments", nullable: false, defaultValue: false);
+            migrationBuilder.AddColumn<DateTime>(name: "PaidAt", table: "Appointments", nullable: true);
+        }
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
@@ -44,7 +59,11 @@ public partial class AddMissingBooleanColumns : Migration
         migrationBuilder.DropColumn(name: "StoreEnabled", table: "BarberProfiles");
         migrationBuilder.DropColumn(name: "CommissionPercent", table: "BarberProfiles");
         migrationBuilder.DropColumn(name: "PixKey", table: "BarberProfiles");
-        migrationBuilder.DropColumn(name: "IsPaid", table: "Appointments");
-        migrationBuilder.DropColumn(name: "PaidAt", table: "Appointments");
+
+        if (migrationBuilder.ActiveProvider == "Npgsql.EntityFrameworkCore.PostgreSQL")
+        {
+            migrationBuilder.DropColumn(name: "IsPaid", table: "Appointments");
+            migrationBuilder.DropColumn(name: "PaidAt", table: "Appointments");
+        }
     }
 }

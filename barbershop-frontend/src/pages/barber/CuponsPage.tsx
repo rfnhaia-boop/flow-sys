@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ticket, Plus, AlertCircle, ChevronDown, Zap } from 'lucide-react';
+import { Ticket, Plus, AlertCircle, ChevronDown, Zap, Repeat } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { couponsApi } from '../../api/services';
 import type { CreateCouponInput } from '../../api/services';
 import { api } from '../../api/client';
 import toast from 'react-hot-toast';
+import { LoyaltyPlansTab } from './LoyaltyPlansTab';
 
 interface GeneratedCoupon {
   id: string;
@@ -80,6 +81,7 @@ function CustomSelect({ value, onChange, options, label }: { value: string, onCh
 }
 
 export function CuponsPage() {
+  const [activeTab, setActiveTab] = useState<'coupons' | 'loyalty'>('coupons');
   const queryClient = useQueryClient();
 
   const { data: activeCoupons } = useQuery({
@@ -197,16 +199,36 @@ export function CuponsPage() {
   return (
     <div className="min-h-screen pt-20 pb-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-[#ff6b00]/10 border border-[#ff6b00]/30 flex items-center justify-center text-[#ff6b00]">
-            <Ticket size={22} />
+            {activeTab === 'coupons' ? <Ticket size={22} /> : <Repeat size={22} />}
           </div>
           <div>
-            <h1 className="text-2xl font-black text-white uppercase tracking-wider">Gerador de Cupons</h1>
-            <p className="text-xs text-zinc-400">Gere e gerencie os ingressos de cupons ativos no marketplace para os clientes</p>
+            <h1 className="text-2xl font-black text-white uppercase tracking-wider">Promoções</h1>
+            <p className="text-xs text-zinc-400">Cupons avulsos e planos de fidelidade recorrentes para os clientes</p>
           </div>
         </div>
 
+        <div className="flex gap-2 mb-8 border-b border-zinc-800/80">
+          <button
+            onClick={() => setActiveTab('coupons')}
+            className="px-4 py-3 text-xs font-black uppercase tracking-wider transition-colors relative"
+            style={{ color: activeTab === 'coupons' ? '#ff6b00' : '#71717a' }}
+          >
+            Cupons
+            {activeTab === 'coupons' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#ff6b00]" />}
+          </button>
+          <button
+            onClick={() => setActiveTab('loyalty')}
+            className="px-4 py-3 text-xs font-black uppercase tracking-wider transition-colors relative"
+            style={{ color: activeTab === 'loyalty' ? '#ff6b00' : '#71717a' }}
+          >
+            Programa de Fidelidade
+            {activeTab === 'loyalty' && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#ff6b00]" />}
+          </button>
+        </div>
+
+        {activeTab === 'loyalty' ? <LoyaltyPlansTab /> : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* COLUNA ESQUERDA: Form de Criação */}
           <div className="lg:col-span-5 bg-zinc-900/40 border border-zinc-800/80 rounded-3xl p-6 backdrop-blur-md relative z-10">
@@ -551,6 +573,7 @@ export function CuponsPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

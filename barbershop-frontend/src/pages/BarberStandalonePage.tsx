@@ -8,7 +8,7 @@ import {
   ChevronRight, X, Zap, ShoppingBag, Package, ArrowRight, Settings, AlignLeft, User, Ticket,
   Gift, Loader2, Navigation, Crosshair, LogOut, Bell
 } from 'lucide-react';
-import { barbersApi, appointmentsApi, couponsApi, reviewsApi, upsellsApi } from '../api/services';
+import { barbersApi, appointmentsApi, couponsApi, reviewsApi, upsellsApi, loyaltyApi } from '../api/services';
 import type { UserCouponItem } from '../api/services';
 import { CouponTicket } from '../components/CouponTicket';
 import { ReviewPrompt } from '../components/ReviewPrompt';
@@ -26,6 +26,7 @@ import { AuthPopup } from '../components/auth/AuthPopup';
 import { MyAppointmentsPanel } from '../components/appointments/MyAppointmentsPanel';
 import { registerAppointmentsPanel } from '../utils/appointmentsPanelBus';
 import { NotificationsPanel } from '../components/ui/NotificationsPanel';
+import { RecurringBookingPanel } from '../components/loyalty/RecurringBookingPanel';
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
 
@@ -327,8 +328,6 @@ export function BarberStandalonePage() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [showLoyaltyModal, setShowLoyaltyModal] = useState(false);
-  const [stamps, setStamps] = useState(6);
-  const [stampAnimation, setStampAnimation] = useState(false);
 
   // Estados da Loja / Carrinho / Checkout
   const [cart, setCart] = useState<{ product: any; quantity: number }[]>([]);
@@ -479,6 +478,29 @@ export function BarberStandalonePage() {
     if (!user) { navigate('/login'); return; }
     generateMutation.mutate();
   };
+
+  // Programa de Fidelidade — planos de mensalidade da própria barbearia (separado do Fidelix).
+  const { data: loyaltyPlans } = useQuery({
+    queryKey: ['loyalty-public-plans', id],
+    queryFn: () => loyaltyApi.getPublicPlans(id!),
+    enabled: !isPreview && !!id,
+  });
+  const { data: myLoyaltySubscriptions } = useQuery({
+    queryKey: ['loyalty-my-subscriptions'],
+    queryFn: () => loyaltyApi.getMySubscriptions(),
+    enabled: !isPreview && !!user,
+  });
+  const myLoyaltySubForThisBarber = (myLoyaltySubscriptions || []).find(
+    s => s.barberProfileId === id && (s.status === 'Active' || s.status === 'PendingPayment')
+  );
+  const subscribeLoyaltyMutation = useMutation({
+    mutationFn: (planId: string) => loyaltyApi.subscribe(planId),
+    onSuccess: () => {
+      toast.success('Pedido enviado! Combine o pagamento com o barbeiro para ativar.');
+      qc.invalidateQueries({ queryKey: ['loyalty-my-subscriptions'] });
+    },
+    onError: (err: any) => toast.error(err?.response?.data || err?.response?.data?.message || 'Erro ao assinar o plano.'),
+  });
 
   const { data: productsData } = useQuery({
     queryKey: ['store-products-standalone', id],
@@ -1183,7 +1205,8 @@ export function BarberStandalonePage() {
                 })}
               </div>
 
-              {/* ═══ BANNER DE CAMPANHA / MENSALISTAS ═══ */}
+              {/* ═══ BANNER DO PROGRAMA DE FIDELIDADE (planos de mensalidade próprios, separado do Fidelix) ═══ */}
+              {loyaltyPlans && loyaltyPlans.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1205,12 +1228,12 @@ export function BarberStandalonePage() {
                     <Sparkles size={24} style={{ color: accent }} />
                   </div>
                   <div>
-                    <span className="text-[9px] font-black uppercase tracking-[0.25em] font-sans" style={{ color: accent }}>Clube VIP & Mensalistas</span>
+                    <span className="text-[9px] font-black uppercase tracking-[0.25em] font-sans" style={{ color: accent }}>Programa de Fidelidade</span>
                     <h4 className="text-sm sm:text-base font-black text-white uppercase tracking-wider mt-0.5 font-sans">
-                      Corte Ilimitado Todo Mês
+                      Assine e Economize Todo Mês
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-1 font-sans leading-relaxed">
-                      Assine o plano mensal da barbearia e agende quantas vezes quiser com prioridade sem filas.
+                      Planos de mensalidade com cortes inclusos — de ilimitado a alguns por mês. Pagamento combinado direto com o barbeiro.
                     </p>
                   </div>
                 </div>
@@ -1220,9 +1243,10 @@ export function BarberStandalonePage() {
                   className="w-full sm:w-auto px-6 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-widest text-black flex-shrink-0 cursor-pointer shadow-lg hover:scale-[1.03] active:scale-[0.97] transition-all font-sans"
                   style={{ background: `linear-gradient(135deg, ${accent}, ${accent}dd)` }}
                 >
-                  Ver Planos VIP
+                  {myLoyaltySubForThisBarber ? 'Ver Minha Assinatura' : 'Ver Planos'}
                 </button>
               </motion.div>
+              )}
             </motion.div>
           )}
 
@@ -2196,116 +2220,71 @@ export function BarberStandalonePage() {
               {/* Modal Header */}
               <div className="flex items-center justify-between mb-5 relative z-10">
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: accent }}>Fidelix Card</span>
-                  <h3 className="text-lg font-black text-zinc-100 font-display">Seu Cartão Fidelidade</h3>
+                  <span className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: accent }}>Programa de Fidelidade</span>
+                  <h3 className="text-lg font-black text-zinc-100 font-display">{barber.shopName}</h3>
                 </div>
                 <button onClick={() => setShowLoyaltyModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors">
                   <X size={14} />
                 </button>
               </div>
 
-              {/* 3D-Like Loyalty Card */}
-              <motion.div
-                whileHover={{ rotateY: 5, rotateX: -5 }}
-                className="rounded-2xl p-5 mb-5 border relative overflow-hidden"
-                style={{
-                  transformStyle: 'preserve-3d',
-                  perspective: 1000,
-                  background: 'linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%)',
-                  borderColor: `rgba(${accentRgb}, 0.15)`,
-                  boxShadow: `0 15px 30px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)`,
-                }}
-              >
-                {/* Card Watermark */}
-                <div className="absolute right-[-10px] bottom-[-20px] text-7xl font-bold font-display uppercase tracking-wider text-white/[0.02] pointer-events-none">
-                  NW
+              {myLoyaltySubForThisBarber ? (
+                <div className="rounded-2xl p-5 mb-2 border relative overflow-hidden text-center"
+                  style={{ background: 'linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%)', borderColor: `rgba(${accentRgb}, 0.2)` }}>
+                  <p className="text-xs font-black uppercase tracking-widest" style={{ color: accent }}>
+                    {myLoyaltySubForThisBarber.status === 'Active' ? 'Assinatura Ativa' : 'Aguardando Confirmação de Pagamento'}
+                  </p>
+                  <h4 className="text-lg font-black text-white mt-1">{myLoyaltySubForThisBarber.loyaltyPlanName}</h4>
+                  {myLoyaltySubForThisBarber.status === 'Active' && (
+                    <p className="text-xs text-zinc-400 mt-2">
+                      {myLoyaltySubForThisBarber.cutsPerMonth == null
+                        ? 'Cortes ilimitados neste mês'
+                        : `${myLoyaltySubForThisBarber.cutsRemainingThisPeriod ?? 0} de ${myLoyaltySubForThisBarber.cutsPerMonth} cortes restantes`}
+                    </p>
+                  )}
+                  {myLoyaltySubForThisBarber.status === 'PendingPayment' && (
+                    <p className="text-xs text-zinc-400 mt-2">Combine o pagamento (Pix/dinheiro) com o barbeiro para ativar.</p>
+                  )}
+                  {myLoyaltySubForThisBarber.status === 'Active' && (myLoyaltySubForThisBarber.cutsRemainingThisPeriod ?? 1) !== 0 && (
+                    <RecurringBookingPanel subscription={myLoyaltySubForThisBarber} accent={accent} accentRgb={accentRgb} />
+                  )}
                 </div>
-
-                {/* Card Header info */}
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <p className="text-[9px] uppercase tracking-widest text-zinc-500 font-extrabold">Clube de Vantagens</p>
-                    <h4 className="text-sm font-black text-zinc-200 mt-0.5">{barber.shopName}</h4>
-                  </div>
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center bg-black/40 border border-zinc-850">
-                    <Ticket size={14} style={{ color: accent }} />
-                  </div>
-                </div>
-
-                {/* Stamps Grid (10 stamp circles) */}
-                <div className="grid grid-cols-5 gap-2.5 my-4">
-                  {Array.from({ length: 10 }).map((_, idx) => {
-                    const isStamped = idx < stamps;
-                    return (
-                      <motion.div
-                        key={idx}
-                        animate={isStamped && stampAnimation && idx === stamps - 1 ? { scale: [1, 1.25, 1] } : {}}
-                        transition={{ duration: 0.4 }}
-                        className="aspect-square rounded-full flex items-center justify-center border transition-all"
-                        style={{
-                          background: isStamped ? `linear-gradient(135deg, ${accent} 0%, rgba(${accentRgb}, 0.6) 100%)` : 'rgba(0,0,0,0.4)',
-                          borderColor: isStamped ? accent : 'rgba(255,255,255,0.06)',
-                          boxShadow: isStamped ? `0 0 10px rgba(${accentRgb}, 0.25)` : 'none',
-                        }}
+              ) : (loyaltyPlans || []).length === 0 ? (
+                <p className="text-xs text-zinc-500 text-center py-8">Nenhum plano disponível no momento.</p>
+              ) : (
+                <div className="space-y-3 mb-2">
+                  {(loyaltyPlans || []).map(plan => (
+                    <div key={plan.id} className="rounded-2xl p-4 border relative overflow-hidden"
+                      style={{ background: 'linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%)', borderColor: `rgba(${accentRgb}, 0.15)` }}>
+                      <div className="flex items-center justify-between mb-1">
+                        <h4 className="text-sm font-black text-white">{plan.name}</h4>
+                        <span className="text-base font-black" style={{ color: accent }}>R$ {plan.monthlyPrice.toFixed(2)}<span className="text-[9px] text-zinc-500 font-semibold">/mês</span></span>
+                      </div>
+                      {plan.description && <p className="text-[11px] text-zinc-400 mb-1">{plan.description}</p>}
+                      <p className="text-[11px] font-bold" style={{ color: accent }}>
+                        {plan.cutsPerMonth == null ? 'Cortes ilimitados' : `${plan.cutsPerMonth} corte(s) por mês`}
+                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-1">Válido para: {plan.eligibleServiceNames.join(', ')}</p>
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        disabled={subscribeLoyaltyMutation.isPending}
+                        onClick={() => subscribeLoyaltyMutation.mutate(plan.id)}
+                        className="w-full mt-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
+                        style={{ background: `linear-gradient(135deg, ${accent}, rgba(${accentRgb}, 0.8))`, color: '#080808' }}
                       >
-                        {isStamped ? (
-                          <Star size={13} fill="#080808" className="text-[#080808]" />
-                        ) : (
-                          <span className="text-[9px] font-black text-zinc-700">{idx + 1}</span>
-                        )}
-                      </motion.div>
-                    );
-                  })}
+                        {subscribeLoyaltyMutation.isPending ? 'Enviando...' : 'Assinar Plano'}
+                      </motion.button>
+                    </div>
+                  ))}
                 </div>
+              )}
 
-                {/* Card Footer info */}
-                <div className="flex justify-between items-end mt-5 pt-3 border-t border-zinc-900">
-                  <div>
-                    <p className="text-[8px] uppercase tracking-wider text-zinc-500 font-extrabold">Status de Selos</p>
-                    <p className="text-xs font-black text-zinc-200 mt-0.5">{stamps} de 10 carimbos</p>
-                  </div>
-                  <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest bg-zinc-900 border border-zinc-850 px-2 py-1 rounded">
-                    {10 - stamps} Restantes
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Reward Goal text banner */}
-              <div className="p-3.5 rounded-xl border border-dashed text-center mb-5"
-                style={{
-                  borderColor: `rgba(${accentRgb}, 0.2)`,
-                  background: `rgba(${accentRgb}, 0.03)`,
-                }}>
-                <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>
-                  🎁 Complete todos os 10 carimbos e ganhe **1 CORTE DE CABELO GRÁTIS**!
+              {barber?.fidelixUrl && (
+                <p className="text-[10px] text-zinc-500 text-center mt-3">
+                  Esta barbearia também está no Fidelix — <a href={barber.fidelixUrl} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: accent }}>ver cartão Fidelix</a>
                 </p>
-              </div>
-
-              {/* Action button to Simulate Stamp (extremely interactive!) */}
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => {
-                  if (stamps >= 10) {
-                    setStamps(0);
-                    toast.success('Prêmio resgatado! Cartão zerado.');
-                  } else {
-                    setStamps(prev => prev + 1);
-                    setStampAnimation(true);
-                    setTimeout(() => setStampAnimation(false), 500);
-                    toast.success('Selado! +1 carimbo no seu cartão.');
-                  }
-                }}
-                className="w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-widest relative overflow-hidden"
-                style={{
-                  background: `linear-gradient(135deg, ${accent}, rgba(${accentRgb}, 0.8))`,
-                  color: '#080808',
-                  boxShadow: `0 4px 15px rgba(${accentRgb}, 0.3)`,
-                }}
-              >
-                {stamps >= 10 ? 'Resgatar Prêmio!' : 'Carimbar Visita (Simular)'}
-                <div className="absolute top-0 left-0 right-0 h-[1px]" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)' }} />
-              </motion.button>
+              )}
             </motion.div>
           </motion.div>
         )}

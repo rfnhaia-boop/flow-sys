@@ -29,6 +29,9 @@ public class Appointment : BaseEntity
     public DateTime? CalledAt { get; private set; }
 
     public Guid? UserCouponId { get; private set; }
+    // Corte consumido de um plano de fidelidade ativo (assinatura mensal) — mutuamente exclusivo
+    // com UserCouponId na prática (o cliente escolhe um ou outro na hora de agendar).
+    public Guid? ClientLoyaltySubscriptionId { get; private set; }
     public decimal DiscountAmount { get; private set; }
     public decimal FinalPrice { get; private set; }
     public decimal UpsellsTotal { get; private set; }
@@ -188,6 +191,19 @@ public class Appointment : BaseEntity
     public void SetFinalPrice(decimal price)
     {
         FinalPrice = price;
+    }
+
+    // Corte coberto por assinatura de fidelidade: o valor do serviço em si já foi pago na
+    // mensalidade (discountAmount = preço cheio do serviço, é ele que RecordFinancialSplit
+    // subtrai da receita ao fechar financeiro/comissão), mas upsells adicionados no checkout
+    // continuam sendo cobrados do cliente normalmente — por isso FinalPrice não zera direto,
+    // e sim vira só o que sobra depois de descontar o serviço.
+    public void ApplyLoyaltyPlan(Guid subscriptionId, decimal discountAmount)
+    {
+        ClientLoyaltySubscriptionId = subscriptionId;
+        DiscountAmount = discountAmount;
+        FinalPrice = UpsellsTotal;
+        SetUpdated();
     }
 
     public void SetUpsellsTotal(decimal total)

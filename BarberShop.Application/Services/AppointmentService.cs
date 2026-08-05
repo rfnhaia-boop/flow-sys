@@ -22,6 +22,9 @@ public class AppointmentService(
     IRepository<ProfessionalDisabledService> disabledServiceRepo,
     IRepository<UserCoupon> userCouponRepo,
     IRepository<Coupon> couponRepo,
+    IRepository<ClientLoyaltySubscription> loyaltySubscriptionRepo,
+    IRepository<LoyaltyPlan> loyaltyPlanRepo,
+    IRepository<LoyaltyPlanService> loyaltyPlanServiceRepo,
     IRepository<DayOff> dayOffRepo,
     IRepository<ScheduleBlock> scheduleBlockRepo,
     IRepository<BarberStaffMembership> staffMembershipRepo,
@@ -122,6 +125,32 @@ public class AppointmentService(
         var profiles = await clientProfileRepo.FindAsync(p => p.UserId == clientUserId, ct);
         var clientProfile = profiles.FirstOrDefault()
             ?? throw new InvalidOperationException("Perfil de cliente não encontrado.");
+
+        // Valida a assinatura de fidelidade ANTES de criar o agendamento — se validar depois
+        // (como o cupom faz), um erro aqui deixaria pra trás um agendamento já persistido sem
+        // desconto nenhum vinculado, cobrando o cliente por engano. Consumo real (ConsumeCut)
+        // só acontece depois que o agendamento existe, mas a elegibilidade já está garantida.
+        ClientLoyaltySubscription? loyaltySubscription = null;
+        if (dto.LoyaltySubscriptionId.HasValue)
+        {
+            loyaltySubscription = await loyaltySubscriptionRepo.GetByIdAsync(dto.LoyaltySubscriptionId.Value, ct);
+            if (loyaltySubscription == null || loyaltySubscription.ClientProfileId != clientProfile.Id ||
+                loyaltySubscription.BarberProfileId != dto.BarberProfileId || loyaltySubscription.Status != LoyaltySubscriptionStatus.Active)
+                throw new InvalidOperationException("Assinatura de fidelidade inválida ou inativa.");
+
+            loyaltySubscription.RenewPeriodIfNeeded();
+
+            var loyaltyPlan = await loyaltyPlanRepo.GetByIdAsync(loyaltySubscription.LoyaltyPlanId, ct)
+                ?? throw new InvalidOperationException("Plano de fidelidade não encontrado.");
+
+            var eligibleServiceIds = (await loyaltyPlanServiceRepo.FindAsync(s => s.LoyaltyPlanId == loyaltyPlan.Id, ct))
+                .Select(s => s.ServiceId).ToHashSet();
+            if (!eligibleServiceIds.Contains(dto.ServiceId))
+                throw new InvalidOperationException("Esse serviço não é coberto pelo plano de fidelidade.");
+
+            if (loyaltyPlan.CutsPerMonth.HasValue && loyaltySubscription.CutsUsedThisPeriod >= loyaltyPlan.CutsPerMonth.Value)
+                throw new InvalidOperationException("Limite de cortes do plano de fidelidade já atingido neste período.");
+        }
 
         Appointment appointment;
         Professional? professional = null;
@@ -270,6 +299,24 @@ public class AppointmentService(
                     await userCouponRepo.SaveChangesAsync(ct);
                 }
             }
+        }
+
+        // Consome um corte do plano de fidelidade, se validado no início do método — mutuamente
+        // exclusivo com cupom na prática (o cliente escolhe um ou outro na hora de agendar).
+        // A elegibilidade/limite já foram checados ANTES do agendamento existir, então daqui pra
+        // frente só aplica; nada aqui deve lançar exceção e deixar o agendamento pra trás sem
+        // desconto vinculado.
+        if (loyaltySubscription != null)
+        {
+            // Só o corte em si é coberto pela mensalidade — upsells (produtos/serviços extras
+            // adicionados no checkout) continuam sendo cobrados normalmente do cliente.
+            appointment.ApplyLoyaltyPlan(loyaltySubscription.Id, service.Price);
+            appointmentRepo.Update(appointment);
+            await appointmentRepo.SaveChangesAsync(ct);
+
+            loyaltySubscription.ConsumeCut();
+            loyaltySubscriptionRepo.Update(loyaltySubscription);
+            await loyaltySubscriptionRepo.SaveChangesAsync(ct);
         }
 
         // Notifica o barbeiro sobre o novo agendamento

@@ -71,7 +71,8 @@ public record CreateAppointmentDto(
     string? Notes,
     List<Guid>? UpsellIds = null,
     Guid? ProfessionalId = null,
-    Guid? UserCouponId = null
+    Guid? UserCouponId = null,
+    Guid? LoyaltySubscriptionId = null
 );
 
 public record CreateWalkInAppointmentDto(

@@ -55,6 +55,10 @@ public enum OperationalCashMovementType { Entry, Withdrawal }
 // barbearia, que controla exclusivamente a abertura e o caixa da unidade.
 public enum ProfessionalOperationalStatus { Offline, Available, Paused }
 
+// Ciclo de vida da assinatura de um cliente a um plano de fidelidade (mensalidade de cortes).
+// PendingPayment: cliente pediu, aguardando o barbeiro confirmar o pagamento (Pix/dinheiro manual).
+public enum LoyaltySubscriptionStatus { PendingPayment, Active, Cancelled, Expired }
+
 public enum DayOfWeekEnum
 {
     Sunday = 0,

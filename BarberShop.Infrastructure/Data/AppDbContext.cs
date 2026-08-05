@@ -51,6 +51,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppointmentEvent> AppointmentEvents => Set<AppointmentEvent>();
     public DbSet<OperationalJourney> OperationalJourneys => Set<OperationalJourney>();
     public DbSet<OperationalCashMovement> OperationalCashMovements => Set<OperationalCashMovement>();
+    public DbSet<LoyaltyPlan> LoyaltyPlans => Set<LoyaltyPlan>();
+    public DbSet<LoyaltyPlanService> LoyaltyPlanServices => Set<LoyaltyPlanService>();
+    public DbSet<ClientLoyaltySubscription> ClientLoyaltySubscriptions => Set<ClientLoyaltySubscription>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,6 +109,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.UserCoupon).WithOne(x => x.Appointment)
                 .HasForeignKey<Appointment>(x => x.UserCouponId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<ClientLoyaltySubscription>().WithMany()
+                .HasForeignKey(x => x.ClientLoyaltySubscriptionId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Professional).WithMany()
                 .HasForeignKey(x => x.ProfessionalId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.Status).HasConversion<string>();
@@ -463,6 +468,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.FinalPrice).HasColumnType("decimal(10,2)");
             e.HasOne(x => x.Appointment).WithMany(x => x.UpsellItems)
                 .HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // LoyaltyPlan
+        modelBuilder.Entity<LoyaltyPlan>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.MonthlyPrice).HasColumnType("decimal(10,2)");
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // LoyaltyPlanService
+        modelBuilder.Entity<LoyaltyPlanService>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.LoyaltyPlanId, x.ServiceId }).IsUnique();
+            e.HasOne(x => x.LoyaltyPlan).WithMany(x => x.EligibleServices)
+                .HasForeignKey(x => x.LoyaltyPlanId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Service).WithMany()
+                .HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ClientLoyaltySubscription
+        modelBuilder.Entity<ClientLoyaltySubscription>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasConversion<string>();
+            e.HasOne(x => x.ClientProfile).WithMany()
+                .HasForeignKey(x => x.ClientProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.LoyaltyPlan).WithMany(x => x.Subscriptions)
+                .HasForeignKey(x => x.LoyaltyPlanId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.BarberProfile).WithMany()
+                .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
