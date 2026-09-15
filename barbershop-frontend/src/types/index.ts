@@ -120,6 +120,14 @@ export interface TimeSlot {
   isAvailable: boolean;
 }
 
+// Bloco "seletor de cliente existente" no walk-in/agendamento pelo balcão.
+export interface BookingClient {
+  clientProfileId: string;
+  name: string;
+  phone: string | null;
+  lastVisit: string;
+}
+
 export interface Post {
   id: string;
   barberProfileId: string;

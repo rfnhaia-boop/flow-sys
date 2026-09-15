@@ -23,6 +23,8 @@ services:
         value: https://barbearia-rafa.vercel.app
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
+      - key: BaseUrl
+        value: https://barbearia-rafa-api.onrender.com
 
 databases:
   - name: barbearia-rafa-db

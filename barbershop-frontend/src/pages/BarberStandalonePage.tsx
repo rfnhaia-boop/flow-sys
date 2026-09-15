@@ -5,19 +5,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   MapPin, Clock, MessageCircle, Scissors, Calendar, CheckCircle,
   Star, Phone, Share2, ArrowLeft, Sparkles, Award, Image,
-  ChevronRight, X, Zap, ShoppingBag, Package, ArrowRight, Settings, AlignLeft, User, Ticket,
-  Gift, Loader2, Navigation, Crosshair, LogOut, Bell
+  ChevronRight, X, Zap, ShoppingBag, Package, ArrowRight, Settings, AlignLeft, User,
+  Loader2, Navigation, Crosshair, LogOut, Bell
 } from 'lucide-react';
-import { barbersApi, appointmentsApi, couponsApi, reviewsApi, upsellsApi, loyaltyApi } from '../api/services';
-import type { UserCouponItem } from '../api/services';
-import { CouponTicket } from '../components/CouponTicket';
+import { barbersApi, appointmentsApi, reviewsApi, upsellsApi, loyaltyApi } from '../api/services';
 import { ReviewPrompt } from '../components/ReviewPrompt';
 import { FidelixCard } from '../components/FidelixCard';
 import { api } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
 import { format, addDays, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ShoppingBag as ShoppingBagIcon, X as XIcon, ChevronRight as ChevronRightIcon, CheckCircle as CheckCircleIcon, Clock as ClockIcon, Calendar as CalendarIcon, User as UserIcon, Star as StarIcon, Ticket as TicketIcon, Tag as TagIcon } from 'lucide-react';
+import { ShoppingBag as ShoppingBagIcon, X as XIcon, ChevronRight as ChevronRightIcon, CheckCircle as CheckCircleIcon, Clock as ClockIcon, Calendar as CalendarIcon, User as UserIcon, Star as StarIcon, Tag as TagIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Service } from '../types';
 import { GlassButton } from '../components/ui/glass-button';
@@ -323,7 +321,7 @@ export function BarberStandalonePage() {
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedDate, setSelectedDate] = useState(startOfDay(new Date()));
   const [showBooking, setShowBooking] = useState(false);
-  const [activeSection, setActiveSection] = useState<'services' | 'portfolio' | 'reviews' | 'loja' | 'cupons'>('services');
+  const [activeSection, setActiveSection] = useState<'services' | 'portfolio' | 'reviews' | 'loja'>('services');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -441,44 +439,6 @@ export function BarberStandalonePage() {
     },
     onError: () => toast.error('Erro ao enviar avaliação.'),
   });
-  const { data: activeCoupons } = useQuery({
-    queryKey: ['coupons-active'],
-    queryFn: () => couponsApi.getActive(),
-    enabled: !isPreview && activeSection === 'cupons',
-  });
-  const { data: myCoupons } = useQuery({
-    queryKey: ['my-coupons'],
-    queryFn: () => couponsApi.getMyCoupons(),
-    enabled: !isPreview && !!user,
-  });
-  const barberCoupons = (activeCoupons || []).filter(c => !c.targetBarberId || c.targetBarberId === id);
-  const redeemedCouponIds = new Set((myCoupons || []).map((uc: UserCouponItem) => uc.couponId));
-  const myApplicableCoupons = (myCoupons || []).filter(
-    (uc: UserCouponItem) => uc.status === 0 && (!uc.coupon.targetBarberId || uc.coupon.targetBarberId === id)
-  );
-
-  const redeemMutation = useMutation({
-    mutationFn: (couponId: string) => couponsApi.redeem(couponId),
-    onSuccess: (res) => {
-      if (res.success) { toast.success('Cupom resgatado!'); qc.invalidateQueries({ queryKey: ['my-coupons'] }); }
-      else toast.error(res.message || 'Não foi possível resgatar.');
-    },
-    onError: () => toast.error('Erro ao resgatar cupom.'),
-  });
-
-  const generateMutation = useMutation({
-    mutationFn: () => couponsApi.generateRandom(),
-    onSuccess: (res) => {
-      if (res.success) { toast.success(`Cupom surpresa: ${res.userCoupon?.coupon.title}!`); qc.invalidateQueries({ queryKey: ['my-coupons'] }); }
-      else toast.error(res.message || 'Não foi possível gerar um cupom.');
-    },
-    onError: (err: any) => toast.error(err?.response?.data?.message || 'Erro ao gerar cupom.'),
-  });
-  const handleGenerateCoupon = () => {
-    if (!user) { navigate('/login'); return; }
-    generateMutation.mutate();
-  };
-
   // Programa de Fidelidade — planos de mensalidade da própria barbearia (separado do Fidelix).
   const { data: loyaltyPlans } = useQuery({
     queryKey: ['loyalty-public-plans', id],
@@ -973,36 +933,6 @@ export function BarberStandalonePage() {
                   <span>Agendar Horário</span>
                 </motion.button>
 
-                {myApplicableCoupons.length > 0 ? (
-                  <div>
-                    <CouponTicket uc={myApplicableCoupons[0]} compact />
-                  </div>
-                ) : (
-                  <motion.div
-                    whileHover={{ scale: 1.015 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={handleGenerateCoupon}
-                    className="rounded-2xl relative overflow-hidden cursor-pointer flex items-center gap-3.5 px-4.5 py-3.5 group shadow-xl font-sans"
-                    style={{
-                      background: 'linear-gradient(135deg, #ff5500 0%, #ff2200 100%)',
-                      boxShadow: '0 10px 25px -5px rgba(255, 69, 0, 0.4)'
-                    }}
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-[200%] group-hover:translate-x-[200%] transition-transform duration-[1.5s]" />
-                    {generateMutation.isPending ? (
-                      <Loader2 size={20} className="animate-spin text-white flex-shrink-0" />
-                    ) : (
-                      <Gift size={20} className="text-white flex-shrink-0" />
-                    )}
-                    <div className="min-w-0 font-sans">
-                      <p className="text-xs font-black text-white uppercase tracking-wider font-sans">
-                        {generateMutation.isPending ? 'Sorteando...' : 'Gerar Cupom Surpresa'}
-                      </p>
-                      <p className="text-[10px] text-white/80 font-medium font-sans">Toque para revelar seu desconto</p>
-                    </div>
-                  </motion.div>
-                )}
-
                 {barber?.fidelixUrl && (
                   <div className="mt-2.5">
                     <FidelixCard fidelixUrl={barber.fidelixUrl} accent={accent} />
@@ -1023,7 +953,6 @@ export function BarberStandalonePage() {
               { key: 'loja', label: 'Produtos' },
               { key: 'portfolio', label: 'Galeria' },
               { key: 'reviews', label: 'Avaliações' },
-              { key: 'cupons', label: 'Cupons' },
             ] as const
           ).map((tab) => {
             const isActive = activeSection === tab.key;
@@ -1618,146 +1547,6 @@ export function BarberStandalonePage() {
             </motion.div>
           )}
 
-          {/* 5. TELA DE CUPONS */}
-          {activeSection === 'cupons' && (
-            <motion.div
-              key="cupons"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="mt-4 px-4 font-sans"
-            >
-              {barberCoupons.length > 0 ? (
-                <div className="space-y-4">
-                  {barberCoupons.map((c, idx: number) => {
-                    const redeemed = redeemedCouponIds.has(c.id);
-                    const discountLabel = c.discountType === 0 ? `${c.discountValue.toFixed(0)}% OFF`
-                      : c.discountType === 2 ? 'Serviço grátis'
-                      : `R$ ${c.discountValue.toFixed(2)} OFF`;
-                    
-                    const valuePart = c.discountType === 2 ? 'Grátis' : discountLabel.split(' ')[0];
-                    const typePart = c.discountType === 2 ? 'Serviço' : (discountLabel.split(' ')[1] || 'OFF');
-                    const myCoupon = (myCoupons || []).find((uc: UserCouponItem) => uc.couponId === c.id);
-                    const couponCode = myCoupon?.uniqueCode || '···';
-
-                    const handleCopyCode = (code: string) => {
-                      navigator.clipboard.writeText(code);
-                      toast.success(`Código ${code} copiado para a área de transferência!`);
-                    };
-
-                    return (
-                      <motion.div
-                        key={c.id}
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: idx * 0.05 }}
-                        whileHover={{ y: -2 }}
-                        className="relative rounded-[28px] border flex items-stretch overflow-hidden min-h-[145px] transition-all duration-300 shadow-2xl bg-zinc-950/80 backdrop-blur-xl border-zinc-900 hover:border-zinc-800 font-sans" 
-                        style={{
-                          boxShadow: `0 15px 35px -10px rgba(0,0,0,0.7), 0 0 25px rgba(${accentRgb}, 0.04)`,
-                        }}
-                      >
-                        <div className="absolute top-0 left-[20%] right-[20%] h-[1px]" style={{
-                          background: `linear-gradient(90deg, transparent, rgba(${accentRgb}, 0.25), transparent)`,
-                        }} />
-
-                        {/* Cutout Notches with glowing border matching theme */}
-                        <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#080808] z-10 border-r-2" style={{ borderColor: accent }} />
-                        <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#080808] z-10 border-l-2" style={{ borderColor: accent }} />
-                        <div className="absolute -top-2.5 right-[28%] w-5 h-5 rounded-full bg-[#080808] z-10 border-b-2" style={{ borderColor: accent }} />
-                        <div className="absolute -bottom-2.5 right-[28%] w-5 h-5 rounded-full bg-[#080808] z-10 border-t-2" style={{ borderColor: accent }} />
-
-                        {/* Left Side (72% stub) */}
-                        <div className="w-[72%] p-5 flex flex-col justify-between min-w-0 z-20 font-sans">
-                          <div>
-                            <span className="text-[8.5px] font-black uppercase tracking-widest text-zinc-500 font-sans">Clube de Vantagens</span>
-                            <h4 className="text-sm sm:text-base font-black uppercase tracking-wider mt-1 truncate font-sans" style={{ color: accent }}>{c.title}</h4>
-                            <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed line-clamp-2 font-sans">{c.description || 'Válido para agendamentos online'}</p>
-                          </div>
-                          <div className="text-[8.5px] font-black text-zinc-500 uppercase tracking-widest mt-3 font-sans flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: accent }} />
-                            Válido para hoje
-                          </div>
-                        </div>
-
-                        {/* Dashed Separator */}
-                        <div className="absolute top-0 bottom-0 right-[28%] border-l-2 border-dashed border-zinc-850 pointer-events-none" />
-
-                        {/* Absolute Centered Discount Badge */}
-                        <div className="absolute right-[28%] top-1/2 -translate-y-1/2 translate-x-1/2 w-14 h-14 rounded-full flex flex-col items-center justify-center border-2 z-30 font-sans shadow-xl" 
-                          style={{ 
-                            background: '#09090b', 
-                            borderColor: accent,
-                            boxShadow: `0 0 15px rgba(${accentRgb}, 0.25)`
-                          }}
-                        >
-                          <span className="text-[11px] font-black text-white text-center leading-none font-sans">{valuePart}</span>
-                          <span className="text-[7px] font-black text-center uppercase tracking-widest leading-none mt-0.5 font-sans" style={{ color: accent }}>
-                            {typePart}
-                          </span>
-                        </div>
-
-                        {/* Right Side (28% claim button & barcode stub) */}
-                        <div className="w-[28%] pl-6 pr-4 py-4 flex flex-col justify-between items-center text-center relative z-20 font-sans">
-                          <div>
-                            <span className="text-[7.5px] font-black uppercase tracking-widest text-zinc-500 font-sans">Flow Code</span>
-                            
-                            {/* Simulated SVG Barcode matching mockup */}
-                            <div className="flex gap-[2px] items-center justify-center my-1.5 h-7 w-12 opacity-80 mx-auto">
-                              <div className="w-[2px] h-full bg-white"/>
-                              <div className="w-[1px] h-full bg-white"/>
-                              <div className="w-[3px] h-full bg-white"/>
-                              <div className="w-[1px] h-full bg-white"/>
-                              <div className="w-[2px] h-full bg-white"/>
-                              <div className="w-[4px] h-full bg-white"/>
-                              <div className="w-[1px] h-full bg-white"/>
-                              <div className="w-[2px] h-full bg-white"/>
-                              <div className="w-[1px] h-full bg-white"/>
-                            </div>
-                          </div>
-
-                          <div className="w-full">
-                            {!user ? (
-                              <button
-                                onClick={() => requireAuth(() => redeemMutation.mutate(c.id))}
-                                className="w-full py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all font-sans cursor-pointer shadow-lg hover:scale-105 active:scale-95"
-                                style={{ background: `linear-gradient(135deg, ${accent}, ${accent}dd)`, color: '#080808' }}
-                              >
-                                Pegar
-                              </button>
-                            ) : redeemed ? (
-                              <button 
-                                onClick={() => handleCopyCode(couponCode)}
-                                title="Clique para copiar o código"
-                                className="w-full py-2 bg-zinc-900 border border-[#c9a35a]/40 hover:border-[#c9a35a] text-white rounded-xl text-[8.5px] font-black tracking-widest uppercase transition-all shadow-[0_0_12px_rgba(201,163,90,0.15)] font-sans cursor-pointer"
-                              >
-                                {couponCode}
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => redeemMutation.mutate(c.id)}
-                                disabled={redeemMutation.isPending}
-                                className="w-full py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 font-sans cursor-pointer shadow-lg hover:scale-105 active:scale-95"
-                                style={{ background: `linear-gradient(135deg, ${accent}, ${accent}dd)`, color: '#080808' }}
-                              >
-                                {redeemMutation.isPending ? 'Pegando...' : 'Pegar'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-16 font-sans">
-                  <Ticket size={30} className="mx-auto mb-3 text-zinc-700" />
-                  <p className="text-sm font-black uppercase tracking-wider text-zinc-400 font-sans">Nenhum cupom disponível</p>
-                  <p className="text-xs text-zinc-600 mt-1 font-sans">Fique atento às próximas promoções do salão!</p>
-                </div>
-              )}
-            </motion.div>
-          )}
         </AnimatePresence>
       </div>
 

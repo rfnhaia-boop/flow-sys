@@ -4,12 +4,11 @@ import { MapPin, Star, Scissors } from 'lucide-react';
 import type { BarberSummary } from '../../types';
 
 interface Props {
-  barber: BarberSummary & { acceptedCoupons?: (number | string)[] };
+  barber: BarberSummary;
   index?: number;
-  showCouponBadge?: boolean;
 }
 
-export function BarberCard({ barber, index = 0, showCouponBadge = false }: Props) {
+export function BarberCard({ barber, index = 0 }: Props) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -39,15 +38,6 @@ export function BarberCard({ barber, index = 0, showCouponBadge = false }: Props
                 style={{ background: 'rgba(0, 213, 255, 0.1)', color: '#00D5FF', border: '1px solid rgba(0, 213, 255, 0.3)', backdropFilter: 'blur(10px)' }}
               >
                 ✓ Verificado
-              </span>
-            )}
-            
-            {showCouponBadge && (
-              <span
-                className="absolute top-3 left-3 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1"
-                style={{ background: 'rgba(0, 213, 255, 0.2)', color: '#00D5FF', border: '1px solid rgba(0, 213, 255, 0.5)', backdropFilter: 'blur(10px)', boxShadow: '0 4px 12px rgba(0,213,255,0.2)' }}
-              >
-                <Scissors size={10} /> Aceita Cupom
               </span>
             )}
 

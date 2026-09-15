@@ -45,6 +45,28 @@ public class AuthController(IAuthService authService) : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto, CancellationToken ct)
+    {
+        // Resposta sempre genérica — nunca revela se o email existe (evita enumeração de usuários).
+        await authService.ForgotPasswordAsync(dto.Email, ct);
+        return Ok(new { message = "Se o email existir, enviaremos instruções." });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto, CancellationToken ct)
+    {
+        try
+        {
+            await authService.ResetPasswordAsync(dto.Token, dto.NewPassword, ct);
+            return Ok(new { message = "Senha redefinida com sucesso." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("logout")]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken ct)

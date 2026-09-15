@@ -6,10 +6,9 @@ import {
   MapPin, Clock, MessageCircle, Scissors, Calendar, CheckCircle,
   Star, ShoppingBag, Sparkles, Image as ImageIcon, ChevronRight, X, ChevronLeft,
   Plus, Minus, ShoppingCart, Trash2, Navigation, Award, Phone, ShieldCheck, Heart,
-  Gift, Ticket, Crosshair, Loader2, Tag,
+  Crosshair, Loader2, Tag,
 } from 'lucide-react';
-import { barbersApi, appointmentsApi, reviewsApi, couponsApi, upsellsApi } from '../api/services';
-import type { UserCouponItem } from '../api/services';
+import { barbersApi, appointmentsApi, reviewsApi, upsellsApi } from '../api/services';
 import { api } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
 import { format } from 'date-fns';
@@ -20,7 +19,6 @@ import { BookingFlowModal } from '../components/BookingFlowModal';
 import { AuthPopup } from '../components/auth/AuthPopup';
 import { MyAppointmentsPanel } from '../components/appointments/MyAppointmentsPanel';
 import { registerAppointmentsPanel } from '../utils/appointmentsPanelBus';
-import { CouponTicket } from '../components/CouponTicket';
 import { FidelixCard } from '../components/FidelixCard';
 
 const EASE = [0.22, 1, 0.36, 1] as [number, number, number, number];
@@ -144,45 +142,6 @@ export function BarberProfilePage() {
     if (!barber) return;
     const query = encodeURIComponent([barber.shopName, barber.address, barber.neighborhood, barber.city, barber.state].filter(Boolean).join(', '));
     window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, '_blank');
-  };
-
-  // ─── Cupons ───
-  const { data: activeCoupons } = useQuery({
-    queryKey: ['coupons-active'],
-    queryFn: () => couponsApi.getActive(),
-    enabled: !!id,
-  });
-  const { data: myCoupons } = useQuery({
-    queryKey: ['my-coupons'],
-    queryFn: () => couponsApi.getMyCoupons(),
-    enabled: !!user,
-  });
-  const barberCoupons = (activeCoupons || []).filter(c => !c.targetBarberId || c.targetBarberId === id);
-  const redeemedCouponIds = new Set((myCoupons || []).map((uc: UserCouponItem) => uc.couponId));
-  const myApplicableCoupons = (myCoupons || []).filter(
-    (uc: UserCouponItem) => uc.status === 0 && (!uc.coupon.targetBarberId || uc.coupon.targetBarberId === id)
-  );
-
-  const redeemMutation = useMutation({
-    mutationFn: (couponId: string) => couponsApi.redeem(couponId),
-    onSuccess: (res) => {
-      if (res.success) { toast.success('Cupom resgatado!'); qc.invalidateQueries({ queryKey: ['my-coupons'] }); }
-      else toast.error(res.message || 'Não foi possível resgatar.');
-    },
-    onError: () => toast.error('Erro ao resgatar cupom.'),
-  });
-
-  const generateMutation = useMutation({
-    mutationFn: () => couponsApi.generateRandom(),
-    onSuccess: (res) => {
-      if (res.success) { toast.success(`Cupom surpresa: ${res.userCoupon?.coupon.title}!`); qc.invalidateQueries({ queryKey: ['my-coupons'] }); }
-      else toast.error(res.message || 'Não foi possível gerar um cupom.');
-    },
-    onError: (err: any) => toast.error(err?.response?.data?.message || 'Erro ao gerar cupom.'),
-  });
-  const handleGenerateCoupon = () => {
-    if (!user) { navigate('/login'); return; }
-    generateMutation.mutate();
   };
 
   // ─── Mapa / localização / Waze ───
@@ -613,67 +572,6 @@ export function BarberProfilePage() {
                 </div>
               )}
             </div>
-
-            {/* CUPONS DA BARBEARIA */}
-            {barberCoupons.length > 0 && (
-              <div className="rounded-3xl p-6 border shadow-xl backdrop-blur-md"
-                style={{ background: 'rgba(15, 15, 15, 0.65)', borderColor: 'rgba(255, 255, 255, 0.08)' }}>
-
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex items-center gap-2">
-                    <Ticket size={15} className="text-[#c9a35a]" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-white">Cupons</h2>
-                  </div>
-                  <button
-                    onClick={handleGenerateCoupon}
-                    disabled={generateMutation.isPending}
-                    className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-[#c9a35a] hover:underline disabled:opacity-50"
-                  >
-                    {generateMutation.isPending ? <Loader2 size={11} className="animate-spin" /> : <Gift size={11} />} Cupom surpresa
-                  </button>
-                </div>
-
-                {myApplicableCoupons.length > 0 && (
-                  <div className="mb-4">
-                    <CouponTicket uc={myApplicableCoupons[0]} />
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  {barberCoupons.map(c => {
-                    const redeemed = redeemedCouponIds.has(c.id);
-                    const discountLabel = c.discountType === 0 ? `${c.discountValue.toFixed(0)}% OFF`
-                      : c.discountType === 2 ? 'Serviço grátis'
-                      : `R$ ${c.discountValue.toFixed(2)} OFF`;
-                    return (
-                      <div key={c.id} className="flex items-center gap-3 rounded-xl p-3" style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.05)' }}>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-white truncate">{c.title}</p>
-                            <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 flex-shrink-0">{discountLabel}</span>
-                          </div>
-                          {c.description && <p className="text-[10px] text-zinc-500 truncate mt-0.5">{c.description}</p>}
-                        </div>
-                        {!user ? (
-                          <button onClick={() => navigate('/login')} className="flex-shrink-0 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-zinc-800 text-zinc-400">Entrar</button>
-                        ) : redeemed ? (
-                          <span className="flex-shrink-0 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Resgatado</span>
-                        ) : (
-                          <button
-                            onClick={() => redeemMutation.mutate(c.id)}
-                            disabled={redeemMutation.isPending}
-                            className="flex-shrink-0 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg disabled:opacity-50"
-                            style={{ background: '#c9a35a', color: '#08080a' }}
-                          >
-                            Resgatar
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {/* LOJA DE PRODUTOS */}
             {products.length > 0 && (

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../../api/client';
-import { couponsApi } from '../../api/services';
 import toast from 'react-hot-toast';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -11,7 +10,7 @@ import {
 import {
   DollarSign, Users, Calendar, TrendingUp, Sparkles,
   BarChart2, Activity, ChevronDown,
-  ArrowUpRight, ArrowDownRight, Lightbulb, Zap, Star, Clock3, Tag, Gift, UserCheck
+  ArrowUpRight, ArrowDownRight, Lightbulb, Zap, Star, Clock3, UserCheck
 } from 'lucide-react';
 
 const COLORS = ['#4D9EFF', '#2FBF71', '#c9a35a', '#a855f7', '#ef4444', '#f97316', '#06b6d4', '#84cc16'];
@@ -24,48 +23,12 @@ const WEEKDAY_PT: Record<string, string> = {
 export function RelatoriosPage() {
   const [months, setMonths] = useState(6);
   const [isOpen, setIsOpen] = useState(false);
-  const [couponPickerFor, setCouponPickerFor] = useState<string | null>(null);
-  const [confirmSendFor, setConfirmSendFor] = useState<{ clientProfileId: string; clientUserId: string; couponId: string; couponTitle: string } | null>(null);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ['reports', months],
     queryFn: () => api.get(`/reports/revenue?months=${months}`).then(r => r.data),
   });
-
-  const { data: myProfile } = useQuery({
-    queryKey: ['my-barber-profile'],
-    queryFn: () => api.get('/barbers/me').then(r => r.data),
-  });
-
-  const { data: activeCoupons } = useQuery({
-    queryKey: ['active-coupons'],
-    queryFn: () => couponsApi.getActive(),
-  });
-  const myCoupons = (activeCoupons || []).filter(c => !c.targetBarberId || c.targetBarberId === myProfile?.id);
-
-  const grantMutation = useMutation({
-    mutationFn: ({ couponId, clientUserId }: { couponId: string; clientUserId: string }) => couponsApi.grant(couponId, clientUserId),
-    onSuccess: (res) => {
-      if (res.success) {
-        toast.success(res.message);
-        setCouponPickerFor(null);
-        setConfirmSendFor(null);
-        qc.invalidateQueries({ queryKey: ['reports'] });
-      } else {
-        toast.error(res.message);
-      }
-    },
-    onError: (err: any) => toast.error(err?.response?.data?.message || 'Erro ao enviar cupom.'),
-  });
-
-  const handleCouponClick = (client: any, couponId: string, couponTitle: string) => {
-    if (client.couponsReceived > 0) {
-      setConfirmSendFor({ clientProfileId: client.clientProfileId, clientUserId: client.clientUserId, couponId, couponTitle });
-    } else {
-      grantMutation.mutate({ couponId, clientUserId: client.clientUserId });
-    }
-  };
 
   const summary = data?.summary;
   const byMonth = data?.byMonth ?? [];
@@ -565,78 +528,12 @@ export function RelatoriosPage() {
                           {c.appointmentCount >= 2 && (
                             <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 flex-shrink-0">Recorrente</span>
                           )}
-                          {c.couponsReceived > 0 && (
-                            <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 flex-shrink-0">
-                              🎁 Brinde dado{c.couponsReceived > 1 ? ` (${c.couponsReceived}x)` : ''}
-                            </span>
-                          )}
                         </div>
                         <p className="text-[10px] text-zinc-500 mt-0.5">
                           {c.appointmentCount} atendimento{c.appointmentCount === 1 ? '' : 's'} · R$ {Number(c.totalSpent).toFixed(2)} gastos
                         </p>
                       </div>
-                      <button
-                        onClick={() => { setCouponPickerFor(couponPickerFor === c.clientProfileId ? null : c.clientProfileId); setConfirmSendFor(null); }}
-                        className="flex-shrink-0 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-3 py-2 rounded-lg transition-all"
-                        style={{ background: 'rgba(201,163,90,0.15)', color: '#c9a35a', border: '1px solid rgba(201,163,90,0.3)' }}
-                      >
-                        <Gift size={12} /> {c.couponsReceived > 0 ? 'Enviar outro cupom' : 'Gerar cupom'}
-                      </button>
                     </div>
-
-                    <AnimatePresence>
-                      {couponPickerFor === c.clientProfileId && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="mt-3 pt-3 border-t border-zinc-900/60 space-y-1.5">
-                            {confirmSendFor?.clientProfileId === c.clientProfileId ? (
-                              <div className="rounded-lg px-3 py-2.5" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)' }}>
-                                <p className="text-[11px] text-amber-300 mb-2">
-                                  {c.name.split(' ')[0]} já recebeu brinde antes. Enviar <strong>{confirmSendFor.couponTitle}</strong> mesmo assim?
-                                </p>
-                                <div className="flex gap-2">
-                                  <button
-                                    disabled={grantMutation.isPending}
-                                    onClick={() => grantMutation.mutate({ couponId: confirmSendFor.couponId, clientUserId: confirmSendFor.clientUserId })}
-                                    className="flex-1 text-[10px] font-black uppercase tracking-wider py-2 rounded-lg disabled:opacity-40"
-                                    style={{ background: '#c9a35a', color: '#080808' }}
-                                  >
-                                    {grantMutation.isPending ? 'Enviando...' : 'Sim, enviar'}
-                                  </button>
-                                  <button
-                                    onClick={() => setConfirmSendFor(null)}
-                                    className="flex-1 text-[10px] font-black uppercase tracking-wider py-2 rounded-lg text-zinc-400"
-                                    style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
-                                  >
-                                    Cancelar
-                                  </button>
-                                </div>
-                              </div>
-                            ) : myCoupons.length === 0 ? (
-                              <p className="text-[11px] text-zinc-500">Você ainda não tem cupons ativos. Crie um em Promoções → Cupons.</p>
-                            ) : myCoupons.map(mc => (
-                              <button
-                                key={mc.id}
-                                disabled={grantMutation.isPending}
-                                onClick={() => handleCouponClick(c, mc.id, mc.title)}
-                                className="w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-[11px] hover:bg-white/5 transition-all disabled:opacity-40"
-                                style={{ border: '1px solid rgba(255,255,255,0.06)' }}
-                              >
-                                <span className="flex items-center gap-1.5 text-zinc-300 truncate">
-                                  <Tag size={11} className="text-[#c9a35a] flex-shrink-0" />
-                                  {mc.title}
-                                </span>
-                                <span className="font-bold text-[#c9a35a] flex-shrink-0">Enviar</span>
-                              </button>
-                            ))}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
                 ))}
               </div>

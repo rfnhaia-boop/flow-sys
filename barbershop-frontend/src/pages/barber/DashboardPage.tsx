@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,6 +12,9 @@ import { ptBR } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import type { Appointment } from '../../types';
 import { OperationStatusBanner } from '../../components/controle/lifecycle/OperationStatusBanner';
+import { SystemTutorial } from '../../components/SystemTutorial';
+import { useAuth } from '../../contexts/AuthContext';
+import { registerSystemTutorial } from '../../utils/systemTutorialBus';
 
 const STATUS_LABEL: Record<string, string> = {
   Pending: 'Pendente', Confirmed: 'Confirmado', InProgress: 'Em andamento',
@@ -37,10 +40,29 @@ const STAT_COLORS = [
 export function DashboardPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [tab, setTab] = useState<'agenda' | 'pendentes'>('agenda');
   const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
   const [detailAppt, setDetailAppt] = useState<Appointment | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+
+  // Tutorial do sistema: mostra automaticamente uma vez pra cada barbeiro (flag em localStorage)
+  // e permite reabertura manual via botão "Ajuda" na Navbar (systemTutorialBus).
+  useEffect(() => {
+    if (!user?.id) return;
+    const key = `flow_tutorial_seen_${user.id}`;
+    if (!localStorage.getItem(key)) {
+      setTutorialOpen(true);
+    }
+    registerSystemTutorial(() => setTutorialOpen(true));
+    return () => registerSystemTutorial(null);
+  }, [user?.id]);
+
+  const closeTutorial = () => {
+    setTutorialOpen(false);
+    if (user?.id) localStorage.setItem(`flow_tutorial_seen_${user.id}`, '1');
+  };
 
   // Ações rápidas
   const [walkInOpen, setWalkInOpen] = useState(false);
@@ -1007,6 +1029,11 @@ export function DashboardPage() {
             </motion.div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* MODAL: TUTORIAL DO SISTEMA */}
+      <AnimatePresence>
+        {tutorialOpen && <SystemTutorial onClose={closeTutorial} />}
       </AnimatePresence>
     </div>
   );

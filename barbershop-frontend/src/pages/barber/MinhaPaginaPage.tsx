@@ -505,7 +505,7 @@ export function MinhaPaginaPage() {
         </div>
       </motion.div>
 
-      <div className="grid gap-5 items-start flex-1 min-h-0" style={{ gridTemplateColumns: '340px 1fr' }}>
+      <div className="grid gap-5 items-start flex-1 min-h-0" style={{ gridTemplateColumns: '300px 1fr' }}>
 
         {/* ── EDITOR PANEL ── */}
         <motion.div
@@ -513,14 +513,14 @@ export function MinhaPaginaPage() {
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.1 }}
           className="flex flex-col gap-3 overflow-y-auto pr-1"
-          style={{ maxHeight: '100%', scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.15) transparent' }}
+          style={{ maxHeight: '100%', scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.15) transparent', marginLeft: '1.5rem' }}
         >
 
           {/* ═══ SEÇÃO 1: Identidade Visual ═══ */}
           <div className="rounded-2xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(16px)' }}>
             <button
               onClick={() => toggleSection('identity')}
-              className="w-full flex items-center justify-between px-4 py-3 transition-all hover:bg-white/[0.02]"
+              className="w-full flex items-center justify-between px-4 py-3 transition-all"
             >
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${accent}15` }}>
@@ -613,7 +613,7 @@ export function MinhaPaginaPage() {
           <div className="rounded-2xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(16px)' }}>
             <button
               onClick={() => toggleSection('info')}
-              className="w-full flex items-center justify-between px-4 py-3 transition-all hover:bg-white/[0.02]"
+              className="w-full flex items-center justify-between px-4 py-3 transition-all"
             >
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${accent}15` }}>
@@ -736,7 +736,7 @@ export function MinhaPaginaPage() {
           <div className="rounded-2xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(16px)' }}>
             <button
               onClick={() => toggleSection('appearance')}
-              className="w-full flex items-center justify-between px-4 py-3 transition-all hover:bg-white/[0.02]"
+              className="w-full flex items-center justify-between px-4 py-3 transition-all"
             >
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${accent}15` }}>
@@ -874,7 +874,7 @@ export function MinhaPaginaPage() {
           <div className="rounded-2xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(16px)' }}>
             <button
               onClick={() => toggleSection('services')}
-              className="w-full flex items-center justify-between px-4 py-3 transition-all hover:bg-white/[0.02]"
+              className="w-full flex items-center justify-between px-4 py-3 transition-all"
             >
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${accent}15` }}>
@@ -1021,7 +1021,7 @@ export function MinhaPaginaPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           className="flex flex-col items-center w-full overflow-hidden px-4 lg:px-6"
-          style={{ position: 'sticky', top: '6rem' }}
+          style={{ position: 'sticky', top: '1.5rem' }}
         >
           {/* Device Selector */}
           <div className="flex items-center gap-1 bg-white/[0.04] p-1.5 rounded-full border border-white/[0.06] mb-4 backdrop-blur-sm self-center">

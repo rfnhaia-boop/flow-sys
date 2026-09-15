@@ -18,8 +18,8 @@ function GoogleIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-interface ClientForm { name: string; email: string; password: string; phone: string; }
-interface BarberForm extends ClientForm { shopName: string; barberName: string; whatsApp: string; }
+interface ClientForm { name: string; email?: string; password: string; phone: string; }
+interface BarberForm extends ClientForm { shopName: string; barberName: string; whatsApp: string; cep: string; number: string; }
 
 export function RegisterPage() {
   const { type } = useParams<{ type?: string }>();
@@ -27,8 +27,40 @@ export function RegisterPage() {
   const { login, googleLogin, setAuthUser } = useAuth();
   const navigate = useNavigate();
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [cepLoading, setCepLoading] = useState(false);
+  const [addressPreview, setAddressPreview] = useState('');
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<BarberForm>();
+  const { register, handleSubmit, setValue, watch, formState: { errors, isSubmitting } } = useForm<BarberForm>();
+  const cepValue = watch('cep');
+  const numberValue = watch('number');
+
+  const fetchCep = async (cep: string) => {
+    const clean = cep.replace(/\D/g, '');
+    if (clean.length !== 8) return;
+    setCepLoading(true);
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        toast.error('CEP não encontrado');
+        setAddressPreview('');
+        return;
+      }
+      setAddressPreview(`${data.logradouro}${data.bairro ? `, ${data.bairro}` : ''} — ${data.localidade}/${data.uf}`);
+    } catch {
+      toast.error('Erro ao buscar CEP');
+    } finally {
+      setCepLoading(false);
+    }
+  };
+
+  const handleCepChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    const masked = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+    setValue('cep', masked);
+    if (digits.length === 8) fetchCep(masked);
+    else setAddressPreview('');
+  };
 
   const onSubmit = async (data: BarberForm) => {
     try {
@@ -116,16 +148,17 @@ export function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>Email</label>
-                <input {...register('email', { required: 'Email é obrigatório' })}
-                  type="email" placeholder="seu@email.com" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
-                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
-              </div>
-
-              <div>
                 <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>Telefone / WhatsApp</label>
                 <input {...register('phone', { required: 'Telefone é obrigatório' })}
                   placeholder="(11) 99999-9999" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
+                {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone.message}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>Email (opcional)</label>
+                <input {...register('email', { pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Email inválido' } })}
+                  type="email" placeholder="seu@email.com" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
+                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
               </div>
 
               {isBarber && (
@@ -144,6 +177,37 @@ export function RegisterPage() {
                     <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>WhatsApp para contato</label>
                     <input {...register('whatsApp', { required: 'WhatsApp é obrigatório' })}
                       placeholder="(11) 99999-9999" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
+                  </div>
+
+                  <div className="p-4 rounded-xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <p className="text-[10px] uppercase tracking-widest mb-3" style={{ color: 'var(--text-faint)' }}>Endereço do estabelecimento</p>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="col-span-2">
+                        <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>CEP</label>
+                        <div className="relative">
+                          <input {...register('cep', { required: 'CEP é obrigatório' })}
+                            value={cepValue || ''} onChange={e => handleCepChange(e.target.value)}
+                            placeholder="00000-000" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
+                          {cepLoading && (
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                              <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--gold)', borderTopColor: 'transparent' }} />
+                            </div>
+                          )}
+                        </div>
+                        {errors.cep && <p className="text-red-500 text-xs mt-1">{errors.cep.message}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'var(--text-faint)' }}>Número</label>
+                        <input {...register('number', { required: 'Obrigatório' })}
+                          value={numberValue || ''} onChange={e => setValue('number', e.target.value)}
+                          placeholder="123" className="w-full px-4 py-3 rounded-xl outline-none transition-all" style={inputStyle} />
+                      </div>
+                    </div>
+                    {addressPreview && (
+                      <p className="mt-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        📍 {addressPreview}{numberValue ? `, ${numberValue}` : ''}
+                      </p>
+                    )}
                   </div>
                 </>
               )}

@@ -14,6 +14,8 @@ import type { SetAvailabilityDay } from '../../types';
 
 // ─── tipos ───────────────────────────────────────────────────────────────────
 interface EnderecoForm {
+  cep: string;
+  number: string;
   address: string;
   neighborhood: string;
   city: string;
@@ -33,6 +35,8 @@ export function ConfiguracoesPage() {
   const [payment, setPayment] = useState({ acceptsPix: true, acceptsCard: true, acceptsCash: true, pixKey: '' });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [cepLoading, setCepLoading] = useState(false);
+  const [addressPreview, setAddressPreview] = useState('');
 
   // Carrega perfil do barbeiro logado
   const { data: profile, isLoading } = useQuery({
@@ -61,11 +65,47 @@ export function ConfiguracoesPage() {
   });
 
   // Formulário de endereço
-  const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<EnderecoForm>();
+  const { register, handleSubmit, reset, setValue, watch, formState: { isSubmitting } } = useForm<EnderecoForm>();
+  const cepValue = watch('cep');
+  const numberValue = watch('number');
+
+  const fetchCep = async (cep: string) => {
+    const clean = cep.replace(/\D/g, '');
+    if (clean.length !== 8) return;
+    setCepLoading(true);
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        toast.error('CEP não encontrado');
+        setAddressPreview('');
+        return;
+      }
+      setValue('address', data.logradouro || '');
+      setValue('neighborhood', data.bairro || '');
+      setValue('city', data.localidade || '');
+      setValue('state', data.uf || '');
+      setAddressPreview(`${data.logradouro}${data.bairro ? `, ${data.bairro}` : ''} — ${data.localidade}/${data.uf}`);
+    } catch {
+      toast.error('Erro ao buscar CEP');
+    } finally {
+      setCepLoading(false);
+    }
+  };
+
+  const handleCepChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 8);
+    const masked = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+    setValue('cep', masked);
+    if (digits.length === 8) fetchCep(masked);
+    else setAddressPreview('');
+  };
 
   useEffect(() => {
     if (profile) {
       reset({
+        cep:         '',
+        number:      '',
         address:     profile.address     ?? '',
         neighborhood:profile.neighborhood ?? '',
         city:        profile.city         ?? '',
@@ -91,7 +131,7 @@ export function ConfiguracoesPage() {
       whatsApp:    data.whatsApp,
       description: data.description,
       specialties: data.specialties,
-      address:     data.address,
+      address:     data.number ? `${data.address}${data.address ? `, ${data.number}` : data.number}` : data.address,
       city:        data.city,
       neighborhood:data.neighborhood,
       state:       data.state,
@@ -200,6 +240,28 @@ export function ConfiguracoesPage() {
                 </Section>
 
                 <Section title="Localização">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="col-span-2 font-sans">
+                      <label className="block text-[10px] font-black text-zinc-550 mb-1.5 uppercase tracking-widest font-sans">CEP</label>
+                      <div className="relative">
+                        <input {...register('cep')}
+                          value={cepValue || ''} onChange={e => handleCepChange(e.target.value)}
+                          placeholder="00000-000"
+                          className="w-full px-4 py-3.5 rounded-xl border border-zinc-900 bg-zinc-950/60 text-white placeholder-zinc-700 outline-none transition-all duration-300 focus:border-[var(--gold)] focus:bg-zinc-900/40 focus:ring-4 focus:ring-[#4D9EFF]/10 text-sm font-sans" />
+                        {cepLoading && (
+                          <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                            <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--gold)', borderTopColor: 'transparent' }} />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <Field label="Número" placeholder="123" {...register('number')} />
+                  </div>
+                  {addressPreview && (
+                    <p className="text-[11px] leading-relaxed text-zinc-400 font-sans">
+                      📍 {addressPreview}{numberValue ? `, ${numberValue}` : ''}
+                    </p>
+                  )}
                   <Field label="Endereço" placeholder="Rua das Flores, 123" {...register('address')} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="Bairro" placeholder="Centro" {...register('neighborhood')} />

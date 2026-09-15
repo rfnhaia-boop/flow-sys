@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronLeft, CheckCircle, Clock, Calendar as CalendarIcon, User, Loader2, AlertCircle, Scissors, Star, ImageIcon, MapPin, Ticket, Repeat } from 'lucide-react';
+import { X, ChevronLeft, CheckCircle, Clock, Calendar as CalendarIcon, User, Loader2, AlertCircle, Scissors, Star, ImageIcon, MapPin, Repeat } from 'lucide-react';
 import { GlassButton } from './ui/glass-button';
 import { format, addDays, startOfToday } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { barbersApi, appointmentsApi, postsApi, upsellsApi, professionalsApi, couponsApi, loyaltyApi } from '../api/services';
-import type { UpsellItem, ProfessionalItem, UserCouponItem } from '../api/services';
+import { barbersApi, appointmentsApi, postsApi, upsellsApi, professionalsApi, loyaltyApi } from '../api/services';
+import type { UpsellItem, ProfessionalItem } from '../api/services';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import type { BarberPhoto, BarberProfile, Post, Service, TimeSlot } from '../types';
@@ -92,7 +92,6 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   const [notes, setNotes] = useState('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [selectedUpsells, setSelectedUpsells] = useState<Set<string>>(new Set());
-  const [selectedUserCouponId, setSelectedUserCouponId] = useState<string | null>(null);
   const [selectedLoyaltySubscriptionId, setSelectedLoyaltySubscriptionId] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
@@ -125,19 +124,6 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
     enabled: !!barberInfo?.id,
   });
 
-  const { data: myCoupons } = useQuery({
-    queryKey: ['my-coupons'],
-    queryFn: () => couponsApi.getMyCoupons(),
-    enabled: !!user,
-  });
-
-  const applicableCoupons = (myCoupons || []).filter(
-    (uc: UserCouponItem) => uc.status === 0 && (!uc.coupon.targetBarberId || uc.coupon.targetBarberId === barberInfo?.id)
-      // Cupom travado num serviço específico só aparece como opção quando o cliente escolheu
-      // exatamente esse serviço — evita aplicar "corte grátis" em outro serviço maior sem querer.
-      && (!uc.coupon.targetServiceId || uc.coupon.targetServiceId === selectedServiceId)
-  );
-
   const { data: myLoyaltySubscriptions } = useQuery({
     queryKey: ['loyalty-my-subscriptions'],
     queryFn: () => loyaltyApi.getMySubscriptions(),
@@ -151,7 +137,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   });
 
   // Assinatura ativa do cliente com essa barbearia, com saldo de cortes e cujo plano cobre o
-  // serviço escolhido — mutuamente exclusivo com cupom (o cliente usa um ou outro no agendamento).
+  // serviço escolhido.
   const applicableLoyaltySubscription = (myLoyaltySubscriptions || []).find(s => {
     if (s.barberProfileId !== barberInfo?.id || s.status !== 'Active') return false;
     if (s.cutsPerMonth != null && (s.cutsRemainingThisPeriod ?? 0) <= 0) return false;
@@ -177,7 +163,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; userCouponId?: string; loyaltySubscriptionId?: string }) =>
+    mutationFn: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; loyaltySubscriptionId?: string }) =>
       appointmentsApi.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-appointments'] });
@@ -244,7 +230,6 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
       notes: notes || undefined,
       upsellIds: selectedUpsells.size > 0 ? Array.from(selectedUpsells).filter(id => !id.startsWith('fallback-')) : undefined,
       professionalId: selectedProfessionalId || undefined,
-      userCouponId: selectedLoyaltySubscriptionId ? undefined : (selectedUserCouponId || undefined),
       loyaltySubscriptionId: selectedLoyaltySubscriptionId || undefined,
     });
   };
@@ -291,25 +276,9 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
 
   const grandTotal = Number(selectedService?.price || 0) + upsellTotal;
 
-  const selectedUserCoupon = applicableCoupons.find((uc: UserCouponItem) => uc.id === selectedUserCouponId);
-  const couponDiscount = selectedUserCoupon ? (() => {
-    const c = selectedUserCoupon.coupon;
-    // Cupom travado num serviço específico incide só sobre o preço daquele serviço, não sobre
-    // o total com upsells — senão "corte grátis" zerava o carrinho inteiro.
-    const eligibleAmount = c.targetServiceId ? Number(selectedService?.price || 0) : grandTotal;
-    const raw = c.discountType === 0 ? Math.round(eligibleAmount * (c.discountValue / 100) * 100) / 100
-      : c.discountType === 2 ? Number(selectedService?.price || 0)
-      : c.discountValue;
-    return Math.min(raw, grandTotal);
-  })() : 0;
   // Corte coberto pela assinatura de fidelidade some da conta, mas upsells adicionados no
   // checkout continuam sendo cobrados normalmente do cliente.
-  const finalTotal = selectedLoyaltySubscriptionId ? upsellTotal : grandTotal - couponDiscount;
-
-  const formatDiscount = (c: UserCouponItem['coupon']) =>
-    c.discountType === 0 ? `-${c.discountValue.toFixed(0)}%`
-      : c.discountType === 2 ? 'Serviço grátis'
-      : `-R$ ${c.discountValue.toFixed(2)}`;
+  const finalTotal = selectedLoyaltySubscriptionId ? upsellTotal : grandTotal;
 
   const grad = `linear-gradient(135deg, ${themeAccent}, rgba(${themeAccentRgb}, 0.8))`;
   const btnStyle = (on: boolean) => ({
@@ -902,7 +871,7 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
           </div>
         )}
 
-        {/* PROGRAMA DE FIDELIDADE — usa um corte da assinatura ativa, mutuamente exclusivo com cupom */}
+        {/* PROGRAMA DE FIDELIDADE — usa um corte da assinatura ativa */}
         {applicableLoyaltySubscription && (
           <div className="mt-6">
             <div className="flex items-center gap-2 mb-3">
@@ -915,7 +884,6 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
               onClick={() => {
                 const isAdded = selectedLoyaltySubscriptionId === applicableLoyaltySubscription.id;
                 setSelectedLoyaltySubscriptionId(isAdded ? null : applicableLoyaltySubscription.id);
-                if (!isAdded) setSelectedUserCouponId(null);
               }}
               className={`rounded-2xl p-3 border transition-all cursor-pointer flex items-center gap-3 ${selectedLoyaltySubscriptionId === applicableLoyaltySubscription.id ? 'bg-zinc-900/90 border-[#c9a35a]' : 'bg-zinc-950/40 border-zinc-900 hover:border-zinc-800'}`}
             >
@@ -934,49 +902,6 @@ function BookingFlowModalContent({ isOpen, onClose, barberInfo, initialServiceId
                 {selectedLoyaltySubscriptionId === applicableLoyaltySubscription.id && <CheckCircle size={14} style={{ color: themeAccent }} />}
               </div>
             </motion.div>
-          </div>
-        )}
-
-        {/* CUPONS SECTION */}
-        {applicableCoupons.length > 0 && !selectedLoyaltySubscriptionId && (
-          <div className="mt-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Ticket size={13} style={{ color: themeAccent }} />
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Aplicar Cupom VIP</span>
-            </div>
-            <div className="space-y-2">
-              {applicableCoupons.map((uc: UserCouponItem) => {
-                const isAdded = selectedUserCouponId === uc.id;
-                return (
-                  <motion.div
-                    key={uc.id}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      setSelectedUserCouponId(isAdded ? null : uc.id);
-                      if (!isAdded) setSelectedLoyaltySubscriptionId(null);
-                    }}
-                    className={`rounded-2xl p-3 border transition-all cursor-pointer flex items-center gap-3 ${isAdded ? 'bg-zinc-900/90 border-[#c9a35a]' : 'bg-zinc-950/40 border-zinc-900 hover:border-zinc-800'}`}
-                  >
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#c9a35a]/10 border border-[#c9a35a]/20">
-                      <Ticket size={14} style={{ color: themeAccent }} />
-                    </div>
-                    <div className="flex-1 min-w-0 font-sans">
-                      <div className="flex items-center gap-2">
-                        <h5 className="font-black text-white text-xs truncate uppercase tracking-wider">{uc.coupon.title}</h5>
-                        <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                          {formatDiscount(uc.coupon)}
-                        </span>
-                      </div>
-                      <p className="text-[9px] text-zinc-550 truncate mt-0.5">{uc.uniqueCode}</p>
-                    </div>
-                    <div className={`w-6 h-6 rounded-lg border flex items-center justify-center flex-shrink-0 transition-all ${isAdded ? 'bg-[#c9a35a]/20 border-[#c9a35a]' : 'border-zinc-800 bg-zinc-900'}`}>
-                      {isAdded && <CheckCircle size={14} style={{ color: themeAccent }} />}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
           </div>
         )}
 

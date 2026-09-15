@@ -173,6 +173,11 @@ export function LoginPage() {
                 </button>
               </div>
               {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
+              <div className="text-right mt-1.5">
+                <Link to="/esqueci-senha" className="text-xs font-medium hover:underline" style={{ color: 'var(--text-faint)' }}>
+                  Esqueci minha senha
+                </Link>
+              </div>
             </div>
 
             <div className="login-submit">
