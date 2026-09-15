@@ -94,6 +94,14 @@ public record CreateScheduledAppointmentDto(
 
 public record AssignProfessionalDto(Guid? ProfessionalId);
 
+// Bloco "seletor de cliente existente" no walk-in/agendamento pelo balcão.
+public record BookingClientDto(
+    Guid ClientProfileId,
+    string Name,
+    string? Phone,
+    DateTime LastVisit
+);
+
 public record RescheduleAppointmentDto(DateTime NewScheduledAt);
 
 public record CancelAppointmentDto(string? Reason);

@@ -8,6 +8,8 @@ import { CartProvider } from './contexts/CartContext';
 import { Navbar } from './components/layout/Navbar';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { BarberProfilePage } from './pages/BarberProfilePage';
 import { DashboardPage } from './pages/barber/DashboardPage';
 import { AppointmentsPage } from './pages/client/AppointmentsPage';
@@ -20,7 +22,6 @@ import { AgendaPage } from './pages/barber/AgendaPage';
 import { RelatoriosPage } from './pages/barber/RelatoriosPage';
 import { FinanceiroPage } from './pages/barber/FinanceiroPage';
 import { MeusClientesPage } from './pages/barber/MeusClientesPage';
-import { CuponsPage } from './pages/barber/CuponsPage';
 import { UpsellsPage } from './pages/barber/UpsellsPage';
 import { ProfissionaisPage } from './pages/barber/ProfissionaisPage';
 import { ProfessionalDetailPage } from './pages/barber/ProfessionalDetailPage';
@@ -125,6 +126,8 @@ function AppRoutes() {
         <Route path="/login" element={<GuestOnlyRoute><Layout><LoginPage /></Layout></GuestOnlyRoute>} />
         <Route path="/register" element={<GuestOnlyRoute><Layout><RegisterPage /></Layout></GuestOnlyRoute>} />
         <Route path="/register/:type" element={<GuestOnlyRoute><Layout><RegisterPage /></Layout></GuestOnlyRoute>} />
+        <Route path="/esqueci-senha" element={<Layout><ForgotPasswordPage /></Layout>} />
+        <Route path="/reset-password" element={<Layout><ResetPasswordPage /></Layout>} />
         <Route path="/" element={<LandingRoute />} />
         <Route path="/barbers/:id" element={<Layout><BarberProfilePage /></Layout>} />
 
@@ -140,7 +143,6 @@ function AppRoutes() {
         <Route path="/relatorios"    element={<ProtectedRoute role="Barber"><Layout><RelatoriosPage /></Layout></ProtectedRoute>} />
         <Route path="/financeiro"    element={<ProtectedRoute role="Barber"><Layout><FinanceiroPage /></Layout></ProtectedRoute>} />
         <Route path="/meus-clientes" element={<ProtectedRoute role="Barber"><Layout><MeusClientesPage /></Layout></ProtectedRoute>} />
-        <Route path="/cupons"        element={<ProtectedRoute role="Barber"><Layout><CuponsPage /></Layout></ProtectedRoute>} />
         <Route path="/produtos"      element={<ProtectedRoute role="Barber"><Layout><AdminProdutosPage /></Layout></ProtectedRoute>} />
         <Route path="/ofertas"       element={<ProtectedRoute role="Barber"><Layout><UpsellsPage /></Layout></ProtectedRoute>} />
         <Route path="/profissionais" element={<ProtectedRoute role="Barber"><Layout><ProfissionaisPage /></Layout></ProtectedRoute>} />

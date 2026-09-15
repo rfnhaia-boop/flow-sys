@@ -5,13 +5,13 @@ import { api } from '../api/client';
 import { barbersApi } from '../api/services';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
-import { CheckCircle, QrCode, CreditCard, Package } from 'lucide-react';
+import { CheckCircle, QrCode, CreditCard, Package, Store } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { ReviewPrompt } from '../components/ReviewPrompt';
 import toast from 'react-hot-toast';
 
 type Step = 'review' | 'payment' | 'success';
-type Method = 'pix' | 'card';
+type Method = 'pix' | 'card' | 'pickup';
 
 function crc16(str: string): string {
   let crc = 0xFFFF;
@@ -70,8 +70,12 @@ export function LojaCheckoutPage() {
       const oid = res.data.orderId;
       setOrderId(oid);
 
-      await new Promise(r => setTimeout(r, 2000));
-      await api.put(`/store/orders/${oid}/pay`, { paymentMethod: method });
+      if (method === 'pickup') {
+        await api.put(`/store/orders/${oid}/pay`, { paymentMethod: 'Retirar e pagar em loja' });
+      } else {
+        await new Promise(r => setTimeout(r, 2000));
+        await api.put(`/store/orders/${oid}/pay`, { paymentMethod: method });
+      }
       clear();
       setStep('success');
     } catch {
@@ -184,6 +188,7 @@ export function LojaCheckoutPage() {
               {[
                 { id: 'pix' as const, label: 'Pix', sub: 'Aprovação imediata', icon: <QrCode size={18} className="text-green-600" />, bg: 'bg-green-50 dark:bg-green-900/20' },
                 { id: 'card' as const, label: 'Cartão de crédito', sub: 'Simulação segura — sem dados do cartão', icon: <CreditCard size={18} className="text-blue-600" />, bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                { id: 'pickup' as const, label: 'Retirar e pagar em loja', sub: 'Retire seu pedido e pague presencialmente', icon: <Store size={18} className="text-amber-600" />, bg: 'bg-amber-50 dark:bg-amber-900/20' },
               ].map(m => (
                 <button key={m.id} onClick={() => setMethod(m.id)}
                   className={`w-full flex items-center gap-4 p-4 rounded-2xl border-2 transition-all ${method === m.id ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-amber-300'}`}>
@@ -217,10 +222,16 @@ export function LojaCheckoutPage() {
               </p>
             )}
 
+            {method === 'pickup' && (
+              <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                Seu pedido ficará reservado para retirada na loja física. Pague o valor de <strong>R$ {total.toFixed(2)}</strong> presencialmente ao buscá-lo.
+              </p>
+            )}
+
             <div className="flex gap-3">
               <Button variant="secondary" onClick={() => setStep('review')}>Voltar</Button>
               <Button onClick={createAndPay} loading={processing} className="flex-1">
-                {processing ? 'Processando...' : `Simular pagamento de R$ ${total.toFixed(2)}`}
+                {processing ? 'Processando...' : method === 'pickup' ? 'Confirmar retirada em loja' : `Simular pagamento de R$ ${total.toFixed(2)}`}
               </Button>
             </div>
           </div>

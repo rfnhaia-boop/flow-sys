@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { X, Loader2, UserPlus } from 'lucide-react';
+import { X, Loader2, UserPlus, Search, CheckCircle2, XCircle } from 'lucide-react';
 import { barbersApi, appointmentsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/client';
 import { ProfessionalPicker } from './ProfessionalPicker';
-import type { Service, Appointment } from '../../types';
+import type { Service, Appointment, BookingClient } from '../../types';
 import toast from 'react-hot-toast';
 
 // Entrega 3, Bloco 2.15/2.16/4.21 — walk-in/encaixe compartilhado entre dono/recepção e
@@ -31,6 +31,8 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
   const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [showClientResults, setShowClientResults] = useState(false);
   const [whenMode, setWhenMode] = useState<WhenMode>(initialMode ?? 'now');
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
@@ -39,6 +41,35 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
     queryKey: ['barber-services', barberProfileId],
     queryFn: () => barbersApi.getServices(barberProfileId) as Promise<Service[]>,
   });
+
+  // Bloco "seletor de cliente existente" — lista os clientes já atendidos (pela barbearia no
+  // contexto Reception, ou por esse profissional no contexto Professional) pra buscar/selecionar
+  // em vez de redigitar nome/telefone toda vez. Filtro é client-side (lista pequena, sem debounce).
+  const { data: existingClients } = useQuery({
+    queryKey: ['booking-clients', context, barberProfileId],
+    queryFn: () => context === 'Professional' ? appointmentsApi.getProfessionalBookingClients() : appointmentsApi.getBookingClients(),
+  });
+
+  const filteredClients = useMemo(() => {
+    const term = clientName.trim().toLowerCase();
+    if (!term || !existingClients) return [];
+    return existingClients
+      .filter(c => c.name.toLowerCase().includes(term) || (c.phone ?? '').includes(term))
+      .slice(0, 6);
+  }, [clientName, existingClients]);
+
+  function selectExistingClient(c: BookingClient) {
+    setSelectedClientId(c.clientProfileId);
+    setClientName(c.name);
+    setClientPhone(c.phone ?? '');
+    setShowClientResults(false);
+  }
+
+  function clearSelectedClient() {
+    setSelectedClientId(null);
+    setClientName('');
+    setClientPhone('');
+  }
 
   const { data: availableSlots, isLoading: loadingSlots } = useQuery({
     queryKey: ['walkin-slots', barberProfileId, serviceId, scheduleDate, professionalId],
@@ -113,20 +144,82 @@ export function WalkInModal({ context, barberProfileId, professionals, onClose, 
 
         <div className="space-y-4">
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Nome do cliente</label>
-            <input
-              type="text" value={clientName} onChange={e => setClientName(e.target.value)} placeholder="Nome"
-              className="w-full px-3 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm focus:outline-none focus:border-amber-500"
-            />
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Cliente</label>
+              {selectedClientId && (
+                <button
+                  type="button"
+                  onClick={clearSelectedClient}
+                  className="flex items-center gap-1 text-[10px] font-semibold text-zinc-500 hover:text-red-400 transition-colors"
+                >
+                  <XCircle size={12} /> Limpar / novo cliente
+                </button>
+              )}
+            </div>
+
+            {selectedClientId ? (
+              <div
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl"
+                style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)' }}
+              >
+                <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">{clientName}</p>
+                  <p className="text-[10px] text-emerald-400">Cliente existente selecionado{clientPhone ? ` · ${clientPhone}` : ''}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="relative">
+                <div className="relative">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={clientName}
+                    onChange={e => { setClientName(e.target.value); setShowClientResults(true); }}
+                    onFocus={() => setShowClientResults(true)}
+                    onBlur={() => setTimeout(() => setShowClientResults(false), 150)}
+                    placeholder="Buscar ou digitar nome do cliente"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                {showClientResults && filteredClients.length > 0 && (
+                  <div
+                    className="absolute z-10 mt-1 w-full rounded-xl overflow-hidden max-h-48 overflow-y-auto"
+                    style={{ background: '#1a1a1a', border: '1px solid rgba(255,255,255,0.08)' }}
+                  >
+                    {filteredClients.map(c => (
+                      <button
+                        key={c.clientProfileId}
+                        type="button"
+                        onClick={() => selectExistingClient(c)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-white/[0.06] transition-colors"
+                      >
+                        <span className="text-sm text-white truncate">{c.name}</span>
+                        {c.phone && <span className="text-[11px] text-zinc-500 shrink-0">{c.phone}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {clientName.trim() && (
+                  <p className="mt-1.5 text-[10px] text-zinc-500">
+                    {filteredClients.length > 0 ? 'Selecione um cliente existente ou continue digitando para criar um novo.' : 'Nenhum cliente existente encontrado — será criado um novo.'}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Telefone (opcional)</label>
-            <input
-              type="tel" value={clientPhone} onChange={e => setClientPhone(e.target.value)} placeholder="(11) 99999-9999"
-              className="w-full px-3 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm focus:outline-none focus:border-amber-500"
-            />
-          </div>
+          {!selectedClientId && (
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Telefone (opcional)</label>
+              <input
+                type="tel" value={clientPhone} onChange={e => setClientPhone(e.target.value)} placeholder="(11) 99999-9999"
+                className="w-full px-3 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">Serviço</label>

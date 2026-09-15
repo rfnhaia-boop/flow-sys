@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<LoyaltyPlan> LoyaltyPlans => Set<LoyaltyPlan>();
     public DbSet<LoyaltyPlanService> LoyaltyPlanServices => Set<LoyaltyPlanService>();
     public DbSet<ClientLoyaltySubscription> ClientLoyaltySubscriptions => Set<ClientLoyaltySubscription>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -502,6 +503,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(x => x.LoyaltyPlanId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.BarberProfile).WithMany()
                 .HasForeignKey(x => x.BarberProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // PasswordResetToken
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TokenHash).HasMaxLength(200);
+            e.HasOne<User>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.UserId);
         });
     }
 }

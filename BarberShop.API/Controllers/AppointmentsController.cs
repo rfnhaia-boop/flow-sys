@@ -72,6 +72,24 @@ public class AppointmentsController(IAppointmentService appointmentService) : Co
         return Ok(result);
     }
 
+    // Bloco "seletor de cliente existente" no walk-in/agendamento pelo balcão — front usa isso pra
+    // buscar/selecionar um cliente já atendido em vez de redigitar nome/telefone toda vez.
+    [HttpGet("clients")]
+    [Authorize(Roles = "Barber,Receptionist")]
+    public async Task<ActionResult<IEnumerable<BookingClientDto>>> GetBookingClients(CancellationToken ct)
+    {
+        var result = await appointmentService.GetBookingClientsAsync(UserId, ct);
+        return Ok(result);
+    }
+
+    [HttpGet("professional-clients")]
+    [Authorize(Roles = "Professional")]
+    public async Task<ActionResult<IEnumerable<BookingClientDto>>> GetProfessionalBookingClients(CancellationToken ct)
+    {
+        var result = await appointmentService.GetProfessionalBookingClientsAsync(UserId, ct);
+        return Ok(result);
+    }
+
     [HttpGet("slots")]
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<TimeSlotDto>>> GetSlots(

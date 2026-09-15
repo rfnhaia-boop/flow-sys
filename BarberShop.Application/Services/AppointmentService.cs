@@ -20,8 +20,6 @@ public class AppointmentService(
     IRepository<Professional> professionalRepo,
     IRepository<ProfessionalServiceCommission> serviceCommissionRepo,
     IRepository<ProfessionalDisabledService> disabledServiceRepo,
-    IRepository<UserCoupon> userCouponRepo,
-    IRepository<Coupon> couponRepo,
     IRepository<ClientLoyaltySubscription> loyaltySubscriptionRepo,
     IRepository<LoyaltyPlan> loyaltyPlanRepo,
     IRepository<LoyaltyPlanService> loyaltyPlanServiceRepo,
@@ -261,45 +259,8 @@ public class AppointmentService(
             await upsellItemRepo.SaveChangesAsync(ct);
         }
 
-        // Aplica cupom, se informado
-        if (dto.UserCouponId.HasValue)
-        {
-            var userCoupon = await userCouponRepo.GetByIdAsync(dto.UserCouponId.Value, ct);
-            if (userCoupon != null && userCoupon.UserId == clientUserId && userCoupon.Status == UserCouponStatus.Available)
-            {
-                var coupon = await couponRepo.GetByIdAsync(userCoupon.CouponId, ct);
-                if (coupon != null && coupon.IsActive && (coupon.TargetBarberId == null || coupon.TargetBarberId == dto.BarberProfileId))
-                {
-                    // Cupom travado num serviço específico (ex.: "corte grátis") não pode incidir
-                    // sobre outro serviço nem sobre o total com upsells — recusa explicitamente em
-                    // vez de descontar o carrinho inteiro por engano.
-                    if (coupon.TargetServiceId.HasValue && coupon.TargetServiceId.Value != dto.ServiceId)
-                    {
-                        var targetService = barber.Services.FirstOrDefault(s => s.Id == coupon.TargetServiceId.Value);
-                        throw new InvalidOperationException(
-                            $"Esse cupom só é válido para o serviço \"{targetService?.Name ?? "específico"}\".");
-                    }
-
-                    var baseAmount = service.Price + appointment.UpsellsTotal;
-                    var eligibleAmount = coupon.TargetServiceId.HasValue ? service.Price : baseAmount;
-                    var discount = coupon.DiscountType switch
-                    {
-                        DiscountType.Percentage => Math.Round(eligibleAmount * (coupon.DiscountValue / 100m), 2),
-                        DiscountType.FreeService => service.Price,
-                        _ => coupon.DiscountValue,
-                    };
-                    discount = Math.Min(discount, baseAmount);
-
-                    appointment.ApplyCoupon(userCoupon.Id, discount, baseAmount - discount);
-                    appointmentRepo.Update(appointment);
-                    await appointmentRepo.SaveChangesAsync(ct);
-
-                    userCoupon.MarkAsUsed(appointment.Id);
-                    userCouponRepo.Update(userCoupon);
-                    await userCouponRepo.SaveChangesAsync(ct);
-                }
-            }
-        }
+        // Aplicação de cupom desativada — feature de cupons removida do fluxo de agendamento.
+        // (ICouponService/CouponService permanecem no código como dead code, sem chamadas aqui.)
 
         // Consome um corte do plano de fidelidade, se validado no início do método — mutuamente
         // exclusivo com cupom na prática (o cliente escolhe um ou outro na hora de agendar).
@@ -491,7 +452,7 @@ public class AppointmentService(
 
         await using (var transaction = await unitOfWork.BeginTransactionAsync(ct))
         {
-            Guid? resolvedProfessionalId = dto.ProfessionalId;
+            Guid? resolvedProfessionalId;
 
             if (dto.ProfessionalId.HasValue)
             {
@@ -501,6 +462,28 @@ public class AppointmentService(
 
                 if (!await IsProfessionalAvailableAsync(barber, professional.Id, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId))
                     throw new InvalidOperationException("Horário fora da disponibilidade do profissional.");
+
+                resolvedProfessionalId = professional.Id;
+            }
+            else
+            {
+                // "Sem preferência" pelo balcão precisa do mesmo comportamento do agendamento
+                // público: cair automaticamente no profissional disponível com menor carga no dia,
+                // em vez de ficar sem profissional atribuído.
+                var activeProfessionals = (await professionalRepo.FindAsync(
+                    p => p.BarberProfileId == barber.Id && p.IsActive, ct)).ToList();
+
+                if (activeProfessionals.Count == 0)
+                {
+                    resolvedProfessionalId = null;
+                }
+                else
+                {
+                    resolvedProfessionalId = await AutoAssignProfessionalAsync(barber, activeProfessionals, dayOfWeek, scheduledUtc, endTime, ct, dto.ServiceId)
+                        ?? throw new InvalidOperationException("Nenhum profissional disponível nesse horário.");
+
+                    professional = activeProfessionals.First(p => p.Id == resolvedProfessionalId.Value);
+                }
             }
 
             try
@@ -1515,6 +1498,35 @@ public class AppointmentService(
         var appointments = await appointmentRepo.GetPendingByBarberAsync(barberProfileId, ct);
         return appointments.Select(a => MapFromLoaded(a, barberName, shopName)).ToList();
     }
+
+    public async Task<IEnumerable<BookingClientDto>> GetBookingClientsAsync(Guid actingUserId, CancellationToken ct = default)
+    {
+        var (barberProfileId, _, _) = await ResolveActingContextAsync(actingUserId, ct);
+        var appointments = await appointmentRepo.GetDistinctClientsAsync(barberProfileId, null, ct);
+        return MapDistinctBookingClients(appointments);
+    }
+
+    public async Task<IEnumerable<BookingClientDto>> GetProfessionalBookingClientsAsync(Guid professionalUserId, CancellationToken ct = default)
+    {
+        var professional = (await professionalRepo.FindAsync(p => p.UserId == professionalUserId, ct)).FirstOrDefault()
+            ?? throw new KeyNotFoundException("Acesso de profissional não encontrado.");
+
+        var appointments = await appointmentRepo.GetDistinctClientsAsync(professional.BarberProfileId, professional.Id, ct);
+        return MapDistinctBookingClients(appointments);
+    }
+
+    private static IEnumerable<BookingClientDto> MapDistinctBookingClients(IEnumerable<Appointment> appointments)
+        => appointments
+            .Where(a => a.ClientProfile?.User != null)
+            .GroupBy(a => a.ClientProfileId)
+            .Select(g => new BookingClientDto(
+                g.Key,
+                g.First().ClientProfile!.User.Name,
+                g.First().ClientProfile!.User.Phone,
+                g.Max(a => a.ScheduledAt)))
+            .OrderByDescending(c => c.LastVisit)
+            .Take(200)
+            .ToList();
 
     public async Task<IEnumerable<AppointmentDto>> GetProfessionalAppointmentsAsync(Guid professionalUserId, DateTime date, CancellationToken ct = default)
     {

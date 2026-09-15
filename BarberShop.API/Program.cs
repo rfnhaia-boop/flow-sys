@@ -204,6 +204,8 @@ builder.Services.AddScoped<IGetCurrentOperationalJourneyHandler, GetCurrentOpera
 builder.Services.AddScoped<IOperationalCashMovementHandler, OperationalCashMovementHandler>();
 builder.Services.AddScoped<IOperationalJourneySummaryService, OperationalJourneySummaryService>();
 builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>();
+builder.Services.AddScoped<IEmailService, LoggingEmailService>();
+builder.Services.AddScoped<IRepository<PasswordResetToken>, BaseRepository<PasswordResetToken>>();
 builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddHostedService<BarberShop.API.Services.ReminderHostedService>();

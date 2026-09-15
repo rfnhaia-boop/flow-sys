@@ -113,4 +113,14 @@ public class AppointmentRepository(AppDbContext db) : BaseRepository<Appointment
                  (a.CompletedAt != null && a.CompletedAt >= openedAt && a.CompletedAt <= until) ||
                  a.Status == AppointmentStatus.InProgress))
             .ToListAsync(ct);
+
+    public async Task<IEnumerable<Appointment>> GetDistinctClientsAsync(Guid barberProfileId, Guid? professionalId, CancellationToken ct = default)
+        => await Db.Appointments
+            .Include(a => a.ClientProfile).ThenInclude(c => c.User)
+            .Where(a => a.BarberProfileId == barberProfileId &&
+                        (professionalId == null || a.ProfessionalId == professionalId) &&
+                        a.Status != AppointmentStatus.Cancelled &&
+                        a.ClientProfile != null)
+            .OrderByDescending(a => a.ScheduledAt)
+            .ToListAsync(ct);
 }

@@ -46,6 +46,10 @@ public interface IAppointmentRepository : IRepository<Domain.Entities.Appointmen
     Task<bool> HasActiveAttendanceAsync(Guid barberProfileId, Guid professionalId, Guid? excludeId = null, CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetPendingRemindersAsync(CancellationToken ct = default);
     Task<IEnumerable<Domain.Entities.Appointment>> GetForOperationalSummaryAsync(Guid barberProfileId, DateTime openedAt, DateTime until, CancellationToken ct = default);
+    // Bloco "seletor de cliente existente" no walk-in/agendamento pelo balcão — lista os clientes
+    // que já passaram por essa barbearia (ou, com professionalId, especificamente por esse
+    // profissional) pra permitir busca/seleção em vez de redigitar nome/telefone toda vez.
+    Task<IEnumerable<Domain.Entities.Appointment>> GetDistinctClientsAsync(Guid barberProfileId, Guid? professionalId, CancellationToken ct = default);
 }
 
 public interface IOperationalJourneyRepository : IRepository<Domain.Entities.OperationalJourney>

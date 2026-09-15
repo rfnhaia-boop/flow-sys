@@ -14,6 +14,8 @@ public interface IAuthService
     string GenerateAccessToken(User user);
     string HashPassword(string password);
     bool VerifyPassword(string password, string hash);
+    Task ForgotPasswordAsync(string email, CancellationToken ct = default);
+    Task ResetPasswordAsync(string token, string newPassword, CancellationToken ct = default);
 }
 
 public interface ITokenService
@@ -59,6 +61,11 @@ public interface IAppointmentService
     Task<AppointmentDto> MarkNoShowAsync(Guid appointmentId, Guid barberUserId, CancellationToken ct = default);
     Task<AppointmentDto> ProfessionalMarkNoShowAsync(Guid appointmentId, Guid professionalUserId, CancellationToken ct = default);
     Task<IEnumerable<AppointmentDto>> GetQueueAsync(Guid barberUserId, DateTime date, CancellationToken ct = default);
+
+    // Bloco "seletor de cliente existente" no walk-in/agendamento pelo balcão — lista clientes já
+    // atendidos por essa barbearia (dono/recepção) ou por esse profissional (contexto Professional).
+    Task<IEnumerable<BookingClientDto>> GetBookingClientsAsync(Guid actingUserId, CancellationToken ct = default);
+    Task<IEnumerable<BookingClientDto>> GetProfessionalBookingClientsAsync(Guid professionalUserId, CancellationToken ct = default);
 }
 
 public interface IWhatsAppService
@@ -67,6 +74,14 @@ public interface IWhatsAppService
     Task SendReminderAsync(string phone, string clientName, string barberName, DateTime scheduledAt);
     Task SendCancellationAsync(string phone, string clientName, DateTime scheduledAt);
     string GetWhatsAppLink(string phone, string message);
+}
+
+// Serviço de envio de email. A implementação padrão (LoggingEmailService) apenas registra
+// a mensagem no log — não há provedor de email real configurado ainda. Trocar por um provedor
+// real (SendGrid, SMTP, etc.) é escrever uma nova classe e mudar o registro de DI em Program.cs.
+public interface IEmailService
+{
+    Task SendPasswordResetEmailAsync(string email, string resetLink, CancellationToken ct = default);
 }
 
 public interface IFileStorageService

@@ -19,7 +19,7 @@ interface CatalogItem {
 export function UpsellsPage() {
   const qc = useQueryClient();
   const [modalOpen, setModalOpen] = useState(false);
-  const [tab, setTab] = useState<'Product' | 'Service'>('Product');
+  const [tab, setTab] = useState<'Product' | 'Service'>('Service');
   const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
   const [discountPercent, setDiscountPercent] = useState(20);
 

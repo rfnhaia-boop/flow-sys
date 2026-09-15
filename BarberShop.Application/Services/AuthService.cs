@@ -14,14 +14,17 @@ namespace BarberShop.Application.Services;
 
 public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo, IConfiguration config,
     IRepository<Availability> availabilityRepo, IRepository<AvailabilityPeriod> availabilityPeriodRepo, IRepository<Service> serviceRepo,
-    IGoogleIdTokenValidator googleTokenValidator) : IAuthService
+    IGoogleIdTokenValidator googleTokenValidator, IRepository<PasswordResetToken> passwordResetTokenRepo,
+    IEmailService emailService) : IAuthService
 {
     public async Task<AuthResponseDto> RegisterClientAsync(RegisterClientDto dto, CancellationToken ct = default)
     {
-        if (await userRepo.EmailExistsAsync(dto.Email, ct))
+        var email = string.IsNullOrWhiteSpace(dto.Email) ? $"walkin-{Guid.NewGuid():N}@flow.local" : dto.Email;
+
+        if (await userRepo.EmailExistsAsync(email, ct))
             throw new InvalidOperationException("Email já cadastrado.");
 
-        var user = User.CreateClient(dto.Name, dto.Email, HashPassword(dto.Password), dto.Phone);
+        var user = User.CreateClient(dto.Name, email, HashPassword(dto.Password), dto.Phone);
         await userRepo.AddAsync(user, ct);
         await userRepo.SaveChangesAsync(ct);
 
@@ -30,10 +33,12 @@ public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo,
 
     public async Task<AuthResponseDto> RegisterBarberAsync(RegisterBarberDto dto, CancellationToken ct = default)
     {
-        if (await userRepo.EmailExistsAsync(dto.Email, ct))
+        var email = string.IsNullOrWhiteSpace(dto.Email) ? $"walkin-{Guid.NewGuid():N}@flow.local" : dto.Email;
+
+        if (await userRepo.EmailExistsAsync(email, ct))
             throw new InvalidOperationException("Email já cadastrado.");
 
-        var user = User.CreateBarber(dto.Name, dto.Email, HashPassword(dto.Password), dto.Phone);
+        var user = User.CreateBarber(dto.Name, email, HashPassword(dto.Password), dto.Phone);
         await userRepo.AddAsync(user, ct);
         await userRepo.SaveChangesAsync(ct);
 
@@ -148,6 +153,59 @@ public class AuthService(IUserRepository userRepo, IBarberRepository barberRepo,
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    // Fluxo de "esqueci minha senha". Por segurança contra enumeração de usuários, o controller
+    // sempre retorna a mesma resposta genérica independente do resultado deste método — aqui só
+    // fazemos o trabalho de gerar/armazenar o token e disparar o email quando o usuário existe.
+    public async Task ForgotPasswordAsync(string email, CancellationToken ct = default)
+    {
+        var user = await userRepo.GetByEmailAsync(email, ct);
+        if (user is null)
+            return;
+
+        var rawToken = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        var tokenHash = HashPassword(rawToken);
+        var expiresAt = DateTime.UtcNow.AddMinutes(30);
+
+        var resetToken = PasswordResetToken.Create(user.Id, tokenHash, expiresAt);
+        await passwordResetTokenRepo.AddAsync(resetToken, ct);
+        await passwordResetTokenRepo.SaveChangesAsync(ct);
+
+        var frontendBaseUrl = (config["AllowedOrigins"] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault() ?? "http://localhost:5173";
+
+        var resetLink = $"{frontendBaseUrl.TrimEnd('/')}/reset-password?token={rawToken}";
+        await emailService.SendPasswordResetEmailAsync(user.Email, resetLink, ct);
+    }
+
+    public async Task ResetPasswordAsync(string token, string newPassword, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            throw new InvalidOperationException("A senha deve ter no mínimo 6 caracteres.");
+
+        var now = DateTime.UtcNow;
+        // TokenHash usa BCrypt (salt aleatório), então não há como buscar por igualdade exata do
+        // hash no banco — precisamos varrer os tokens ainda válidos e comparar com Verify.
+        var candidates = await passwordResetTokenRepo.FindAsync(
+            t => t.UsedAt == null && t.ExpiresAt > now, ct);
+
+        var resetToken = candidates.FirstOrDefault(t => VerifyPassword(token, t.TokenHash));
+        if (resetToken is null)
+            throw new InvalidOperationException("Token inválido ou expirado.");
+
+        var user = await userRepo.GetByIdAsync(resetToken.UserId, ct)
+            ?? throw new InvalidOperationException("Token inválido ou expirado.");
+
+        user.SetPasswordHash(HashPassword(newPassword));
+        userRepo.Update(user);
+
+        resetToken.MarkUsed();
+        passwordResetTokenRepo.Update(resetToken);
+
+        await userRepo.SaveChangesAsync(ct);
+        await passwordResetTokenRepo.SaveChangesAsync(ct);
     }
 
     public string HashPassword(string password)

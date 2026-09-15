@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { AuthResponse, BarberProfile, BarberPhoto, BarberSummary, Appointment, Post, Review, TimeSlot, Dashboard, AvailabilityDay, SetAvailabilityDay, DayOff, CreateDayOff, ScheduleBlock, CreateScheduleBlock } from '../types';
+import type { AuthResponse, BarberProfile, BarberPhoto, BarberSummary, Appointment, Post, Review, TimeSlot, Dashboard, AvailabilityDay, SetAvailabilityDay, DayOff, CreateDayOff, ScheduleBlock, CreateScheduleBlock, BookingClient } from '../types';
 
 // Disponibilidade (Entrega 3, Bloco 1) — grade geral da barbearia e individual por profissional,
 // mesmo formato pros dois (múltiplos períodos por dia).
@@ -31,7 +31,7 @@ export const scheduleBlockApi = {
 
 // Auth
 export const authApi = {
-  registerClient: (data: { name: string; email: string; password: string; phone: string }) =>
+  registerClient: (data: { name: string; email?: string; password: string; phone: string }) =>
     api.post<AuthResponse>('/auth/register/client', data).then(r => r.data),
   registerBarber: (data: object) =>
     api.post<AuthResponse>('/auth/register/barber', data).then(r => r.data),
@@ -41,6 +41,10 @@ export const authApi = {
     api.post<AuthResponse>('/auth/google', { credential }).then(r => r.data),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me').then(r => r.data),
+  forgotPassword: (email: string) =>
+    api.post<{ message: string }>('/auth/forgot-password', { email }).then(r => r.data),
+  resetPassword: (token: string, newPassword: string) =>
+    api.post<{ message: string }>('/auth/reset-password', { token, newPassword }).then(r => r.data),
 };
 
 // Barbers
@@ -94,7 +98,7 @@ export const servicesApi = {
 
 // Appointments
 export const appointmentsApi = {
-  create: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; userCouponId?: string; loyaltySubscriptionId?: string }) =>
+  create: (data: { barberProfileId: string; serviceId: string; scheduledAt: string; notes?: string; upsellIds?: string[]; professionalId?: string; loyaltySubscriptionId?: string }) =>
     api.post<Appointment>('/appointments', data).then(r => r.data),
   getMine: () => api.get<Appointment[]>('/appointments/my').then(r => r.data),
   getBarber: (date?: string) =>
@@ -126,6 +130,8 @@ export const appointmentsApi = {
   professionalSellProduct: (id: string, productId: string) => api.post<Appointment>(`/appointments/${id}/professional-sell`, { productId }).then(r => r.data),
   professionalSellService: (id: string, serviceId: string) => api.post<Appointment>(`/appointments/${id}/professional-sell-service`, { serviceId }).then(r => r.data),
   professionalRemoveSaleItem: (id: string, itemId: string) => api.delete<Appointment>(`/appointments/${id}/professional-sell/${itemId}`).then(r => r.data),
+  getBookingClients: () => api.get<BookingClient[]>('/appointments/clients').then(r => r.data),
+  getProfessionalBookingClients: () => api.get<BookingClient[]>('/appointments/professional-clients').then(r => r.data),
   professionalCreateWalkIn: (data: { clientName: string; clientPhone?: string; serviceId: string; notes?: string }) =>
     api.post<Appointment>('/appointments/professional-walkin', data).then(r => r.data),
   professionalCreateScheduled: (data: { clientName: string; clientPhone?: string; serviceId: string; scheduledAt: string; notes?: string }) =>
@@ -174,46 +180,6 @@ export const postsApi = {
     api.post(`/posts/${id}/comments`, { content }).then(r => r.data),
   getComments: (id: string) => api.get(`/posts/${id}/comments`).then(r => r.data),
 };
-
-// Coupons
-export const couponsApi = {
-  getActive: () => api.get<CouponItem[]>('/coupons').then(r => r.data),
-  getMyCoupons: () => api.get<UserCouponItem[]>('/coupons/my-coupons').then(r => r.data),
-  create: (data: CreateCouponInput) => api.post('/coupons', data).then(r => r.data),
-  redeem: (couponId: string) => api.post<RedeemCouponResponse>(`/coupons/${couponId}/redeem`).then(r => r.data),
-  generateRandom: () => api.post<RedeemCouponResponse>('/coupons/generate').then(r => r.data),
-  grant: (couponId: string, clientUserId: string) =>
-    api.post<RedeemCouponResponse>(`/coupons/${couponId}/grant`, { clientUserId }).then(r => r.data),
-};
-
-export interface CreateCouponInput {
-  title: string;
-  description: string;
-  rulesText: string;
-  discountType: 0 | 1 | 2 | 3;
-  discountValue: number;
-  codePrefix: string;
-  colorTheme: string;
-  totalLimit: number | null;
-  targetServiceId?: string | null;
-}
-
-export interface CouponItem {
-  id: string;
-  title: string;
-  description: string;
-  rulesText: string;
-  discountType: 0 | 1 | 2 | 3; // Percentage, FixedValue, FreeService, Custom
-  discountValue: number;
-  codePrefix: string;
-  colorTheme: string;
-  targetBarberId?: string;
-  targetBarberName?: string;
-  targetServiceId?: string;
-  targetServiceName?: string;
-  isActive: boolean;
-  totalLimit?: number;
-}
 
 // Programa de Fidelidade — planos de mensalidade com N cortes/mês (ou ilimitado), separado do Fidelix.
 export const loyaltyApi = {
@@ -279,22 +245,6 @@ export interface LoyaltySubscription {
   eligibleServiceNames: string[];
 }
 
-export interface UserCouponItem {
-  id: string;
-  userId: string;
-  couponId: string;
-  uniqueCode: string;
-  status: 0 | 1 | 2; // Available, Used, Expired
-  usedAt?: string;
-  createdAt: string;
-  coupon: CouponItem;
-}
-
-export interface RedeemCouponResponse {
-  success: boolean;
-  message: string;
-  userCoupon?: UserCouponItem;
-}
 
 // Reviews
 export const reviewsApi = {

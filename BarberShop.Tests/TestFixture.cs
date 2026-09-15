@@ -54,8 +54,6 @@ public static class TestFixture
         new BaseRepository<Professional>(db),
         new BaseRepository<ProfessionalServiceCommission>(db),
         new BaseRepository<ProfessionalDisabledService>(db),
-        new BaseRepository<UserCoupon>(db),
-        new BaseRepository<Coupon>(db),
         new BaseRepository<ClientLoyaltySubscription>(db),
         new BaseRepository<LoyaltyPlan>(db),
         new BaseRepository<LoyaltyPlanService>(db),

@@ -233,13 +233,21 @@ export function WeeklyAvailabilityEditor({ mode, days, isLoading, saving, onSave
     toast.success('Horários copiados para todos os outros dias abertos!');
   };
 
-  const copyMondayToWeekdays = () => {
+  const [replicateTargetDays, setReplicateTargetDays] = useState<string[]>(
+    WEEKDAYS.filter(d => d !== 'Monday')
+  );
+
+  const toggleReplicateTargetDay = (key: string) =>
+    setReplicateTargetDays(prev => prev.includes(key) ? prev.filter(d => d !== key) : [...prev, key]);
+
+  const copyMondayToSelectedDays = () => {
     const monday = schedule.find(d => d.dayOfWeek === 'Monday');
     if (!monday) return;
-    setSchedule(prev => prev.map(d => WEEKDAYS.includes(d.dayOfWeek) && d.dayOfWeek !== 'Monday'
+    if (replicateTargetDays.length === 0) { toast.error('Selecione ao menos um dia para replicar.'); return; }
+    setSchedule(prev => prev.map(d => replicateTargetDays.includes(d.dayOfWeek) && d.dayOfWeek !== 'Monday'
       ? { ...d, overridden: true, isWorking: monday.isWorking, slotIntervalMinutes: monday.slotIntervalMinutes, periods: monday.periods.map(p => ({ ...p })) }
       : d));
-    toast.success('Horário da segunda-feira replicado para os dias úteis!');
+    toast.success('Horário da segunda-feira replicado para os dias selecionados!');
   };
 
   const handleSave = () => {
@@ -407,22 +415,46 @@ export function WeeklyAvailabilityEditor({ mode, days, isLoading, saving, onSave
       </div>
 
       {/* Action Banner */}
-      <div className="rounded-[26px] bg-[var(--gold-soft)] border border-[var(--gold-line)] p-5 flex items-center justify-between gap-4 flex-wrap shadow-xl backdrop-blur-xl relative overflow-hidden font-sans">
+      <div className="rounded-[26px] bg-[var(--gold-soft)] border border-[var(--gold-line)] p-5 flex flex-col gap-4 shadow-xl backdrop-blur-xl relative overflow-hidden font-sans">
         <div className="absolute top-0 left-[20%] right-[20%] h-[1px]" style={{
           background: 'linear-gradient(90deg, transparent, rgba(77, 158, 255, 0.25), transparent)',
         }} />
-        <div className="font-sans">
-          <p className="text-xs font-black text-white uppercase tracking-wider font-sans">Copiar Agenda</p>
-          <p className="text-[11px] text-zinc-400 mt-1 font-sans leading-relaxed">Duplica os horários configurados na Segunda-feira para os outros dias úteis (Seg a Sex).</p>
+        <div className="flex items-center justify-between gap-4 flex-wrap font-sans">
+          <div className="font-sans">
+            <p className="text-xs font-black text-white uppercase tracking-wider font-sans">Copiar Agenda</p>
+            <p className="text-[11px] text-zinc-400 mt-1 font-sans leading-relaxed">Duplica os horários configurados na Segunda-feira para os dias selecionados abaixo.</p>
+          </div>
+          <button
+            type="button"
+            onClick={copyMondayToSelectedDays}
+            className="px-4.5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-white bg-zinc-950/80 border border-zinc-900 hover:border-zinc-800 hover:bg-zinc-900 transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+          >
+            <Check size={13} style={{ color: 'var(--gold)' }} />
+            <span>Replicar</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={copyMondayToWeekdays}
-          className="px-4.5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-white bg-zinc-950/80 border border-zinc-900 hover:border-zinc-800 hover:bg-zinc-900 transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
-        >
-          <Check size={13} style={{ color: 'var(--gold)' }} /> 
-          <span>Replicar Segunda</span>
-        </button>
+
+        <div className="flex items-center gap-2 flex-wrap font-sans">
+          {DAYS.filter(d => d.key !== 'Monday').map(d => {
+            const checked = replicateTargetDays.includes(d.key);
+            return (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => toggleReplicateTargetDay(d.key)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest cursor-pointer border transition-all shadow-inner"
+                style={{
+                  backgroundColor: checked ? 'var(--gold)' : 'rgba(9,9,11,0.7)',
+                  color: checked ? '#080808' : '#a1a1aa',
+                  borderColor: checked ? 'var(--gold)' : 'rgba(39,39,42,0.8)'
+                }}
+              >
+                {checked && <Check size={11} />}
+                {d.shortLabel}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {!hideSaveButton && (

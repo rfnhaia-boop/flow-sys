@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { openAppointmentsPanel } from '../../utils/appointmentsPanelBus';
+import { openSystemTutorial } from '../../utils/systemTutorialBus';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Scissors, LayoutDashboard, Calendar, Users, Globe, Grid,
-  Settings, Map, Trophy, BarChart2, Ticket,
-  ShoppingBag, Zap, Tag, Plug, Menu, X, UserCog, Wallet, ChevronDown, ClipboardList
+  Settings, Map, Trophy, BarChart2,
+  ShoppingBag, Zap, Tag, Plug, Menu, X, UserCog, Wallet, ChevronDown, ClipboardList, HelpCircle
 } from 'lucide-react';
 
 type MobileNavEntry =
@@ -104,7 +105,6 @@ export function Navbar() {
                       { type: 'link', to: '/profissionais', icon: <UserCog size={15} />, label: 'Profissionais' },
                       { type: 'link', to: '/minha-pagina', icon: <Globe size={15} />, label: 'Minha Página' },
                       { type: 'header', label: 'Promoções' },
-                      { type: 'link', to: '/cupons', icon: <Ticket size={15} />, label: 'Cupons' },
                       { type: 'link', to: '/ofertas', icon: <Tag size={15} />, label: 'Ofertas' },
                       { type: 'header', label: 'Financeiro' },
                       { type: 'link', to: '/financeiro', icon: <Wallet size={15} />, label: 'Financeiro' },
@@ -166,7 +166,6 @@ export function Navbar() {
                 label="PROMOÇÕES"
                 icon={<Tag size={14} />}
                 options={[
-                  { to: '/cupons', icon: <Ticket size={14} />, label: 'Cupons' },
                   { to: '/ofertas', icon: <Tag size={14} />, label: 'Ofertas' },
                 ]}
               />
@@ -269,6 +268,14 @@ export function Navbar() {
                   </AnimatePresence>
                 </div>
                 
+                <button
+                  onClick={() => { if (!openSystemTutorial()) navigate('/dashboard'); }}
+                  title="Ajuda / Tutorial"
+                  className="p-2 rounded-lg transition-colors text-[#a1a1aa] hover:text-white hover:bg-[#2a2a2a]/50"
+                >
+                  <HelpCircle size={18} />
+                </button>
+
                 <Link to="/conexoes" title="Conexões" className="p-2 rounded-lg transition-colors text-[#a1a1aa] hover:text-white hover:bg-[#2a2a2a]/50">
                   <Plug size={18} />
                 </Link>
