@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow • Sábado na barbearia</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101110;color:#f8f5ec;font:16px/1.45 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 5vw}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #393a35;padding-bottom:18px}
+strong,h1{font-family:Georgia,serif;font-weight:400}
+strong{font-size:34px}
+h1{font-size:clamp(36px,6vw,65px);line-height:1.05;letter-spacing:-.04em;margin:36px 0 14px}
+p,small,header span{color:#bdbeb5}
+section{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0}
+article{padding:24px;border:1px solid #393a35;background:#1b1d1a;border-radius:18px}
+h2{font-size:19px;margin:0 0 20px}
+.row{padding:12px 0;border-top:1px solid #363934}
+em,output{color:#ebc58c;font-style:normal}
+input{width:100%;accent-color:#ebc58c}
+button,a{display:block;width:100%;border:0;background:#ebc58c;color:#211a11;font:inherit;font-weight:650;border-radius:10px;text-decoration:none;padding:13px;text-align:center;cursor:pointer}
+button{margin-top:16px}
+output{display:block;font-size:32px;font-weight:600}
+footer{padding:20px 0}
+footer p{margin:6px 0 16px}
+small{display:block;margin-top:12px;overflow-wrap:anywhere}
+@media(max-width:680px){section{grid-template-columns:1fr}article{padding:18px}main{padding-top:18px}header span{font-size:13px}}
+</style>
+<main>
+<header><strong>Flow</strong><span>Demonstração interativa</span></header>
+<h1>Sábado cheio.<br>Quem atende o próximo?</h1>
+<p>São 10h. Lucas tem hora marcada com Bia. João acaba de liberar a cadeira e tem dois clientes esperando sem horário.</p>
+<section>
+<article>
+<h2>Fila da barbearia</h2>
+<div class="row">Bia <em>Lucas · agendado</em></div>
+<div class="row">João <em id="chair">Livre</em></div>
+<p id="queue" aria-live="polite">Na fila • Pedro e Caio</p>
+<button id="next">Chamar Pedro para o João</button>
+<small id="hint">O horário de Lucas fica reservado.</small>
+</article>
+<article>
+<h2>Comissão do João</h2>
+<label for="cuts" class="row">Cortes já concluídos <b id="count">8</b></label>
+<input id="cuts" type="range" min="0" max="25" value="8">
+<label for="price" class="row">Preço do corte <b id="amount">R$ 50</b></label>
+<input id="price" type="range" min="10" max="200" step="5" value="50">
+<label for="rate" class="row">Comissão <b id="percent">40%</b></label>
+<input id="rate" type="range" min="0" max="100" value="40">
+<small id="total"></small>
+<output id="commission" aria-label="Comissão calculada"></output>
+</article>
+</section>
+<footer>
+<strong>14 dias grátis</strong>
+<p>Depois, R$ 100 por mês para novos clientes da campanha. Informe o tamanho da equipe para confirmar a configuração antes de começar.</p>
+<a id="contact">Pedir meu teste por e-mail ↗</a>
+<small>Envie o pedido no seu aplicativo de e-mail ou escreva para new.flow.sys@gmail.com com o assunto “Quero testar o Flow”. A equipe confirma a ativação. Esta simulação usa dados fictícios.</small>
+</footer>
+</main>
+<script>
+const field = id => document.getElementById(id);
+const money = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+function calculate(){
+  const cuts = Number(field('cuts').value);
+  const price = Number(field('price').value);
+  const rate = Number(field('rate').value);
+  field('count').textContent = cuts;
+  field('amount').textContent = money.format(price);
+  field('percent').textContent = rate + '%';
+  field('total').textContent = 'Comissão sobre ' + money.format(cuts * price);
+  field('commission').textContent = money.format(cuts * price * rate / 100);
+}
+document.querySelectorAll('input').forEach(input => input.addEventListener('input',calculate));
+calculate();
+let called = false;
+field('next').onclick = () => {
+  called = !called;
+  field('chair').textContent = called ? 'Pedro · em atendimento' : 'Livre';
+  field('queue').textContent = called ? 'Na fila • Caio' : 'Na fila • Pedro e Caio';
+  field('hint').textContent = called ? 'O corte em andamento ainda não entra na comissão.' : 'O horário de Lucas fica reservado.';
+  field('next').textContent = called ? 'Reiniciar fila' : 'Chamar Pedro para o João';
+};
+const request = 'Oi, Rafael! Quero testar o Flow por 14 dias.\nMinha barbearia se chama …\nSomos … profissionais.\nAtendemos por …';
+field('contact').href = 'mailto:new.flow.sys@gmail.com?subject=Quero%20testar%20o%20Flow&body=' + encodeURIComponent(request);
+</script>
+</html>
